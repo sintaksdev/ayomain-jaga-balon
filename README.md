@@ -42,6 +42,19 @@ VITE_BASE=/ayomain-jaga-balon/ npm run build
 VITE_BASE=/ayomain-jaga-balon/ npm run preview
 ```
 
+## Deploy to play.sintaks.dev (IDCloudHost S3)
+
+`scripts/deploy.mjs` publishes `dist/` to the `play.sintaks.dev` bucket on the IDCloudHost S3-compatible endpoint (`is3.cloudhost.id`), reusing the `sintaks` AWS CLI profile.
+
+```bash
+npm run deploy       # production build + upload
+npm run deploy:dry   # build and print the upload plan without touching the bucket
+```
+
+The script mirrors `dist/` exactly (`s3 sync --delete`), then re-uploads `index.html` with `no-cache` and every content-hashed asset with `public, max-age=31536000, immutable`, with bounded concurrency, timeouts, and backoff retries (is3 throttles under load). It refuses to deploy a GitHub Pages build: production deploys must use the default `/` base because the game is served from the domain root.
+
+Environment overrides: `S3_ENDPOINT`, `S3_REGION`, `S3_PROFILE`, `S3_BUCKET`, `S3_UPLOAD_CONCURRENCY`, `S3_UPLOAD_TIMEOUT_MS`, `S3_UPLOAD_RETRIES`, `DEPLOY_DRY_RUN`.
+
 ## Model
 
 The [Google MoveNet MultiPose Lightning TF.js model](https://www.kaggle.com/models/google/movenet/tfJs/multipose-lightning/1) (Apache 2.0) is vendored unmodified in `public/models/movenet-multipose/` with its license. The model graph and all weight shards are fetched from the same static site as the app. MultiPose is used so the game can lock onto a single player when several people are in frame.

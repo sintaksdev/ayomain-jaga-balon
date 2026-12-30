@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "deploy:dry": "npm run build && DEPLOY_DRY_RUN=1 node scripts/deploy.mjs"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^6.0.1",
