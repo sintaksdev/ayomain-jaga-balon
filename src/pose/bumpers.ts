@@ -1,0 +1,94 @@
+import { BUMPERS, POSE } from '../config';
+import { mapVideoPoint } from './mapping';
+import type { CoverFit, Point } from './mapping';
+import { clamp, lerp, smoothPoint } from './smoothing';
+import type { MotionPoint } from './smoothing';
+
+export type BumperName = (typeof POSE.keypoints)[number];
+
+export interface Bumper extends MotionPoint {
+  name: BumperName;
+  radius: number;
+}
+
+export interface PosePoint extends Point {
+  name?: string;
+  score?: number;
+}
+
+interface BumperMotion {
+  from: Point;
+  target: Bumper;
+}
+
+export function bumperRadius(name: BumperName, torsoLength: number, scale: number): number {
+  const baseRadius = Math.max(BUMPERS.minRadius, torsoLength * BUMPERS.radiusFactors[name]);
+  return Math.max(BUMPERS.minRadius, baseRadius * scale);
+}
+
+export function mappedPose(points: readonly PosePoint[], fit: CoverFit): ReadonlyMap<string, Point> {
+  const mapped = new Map<string, Point>();
+  for (const point of points) {
+    if (point.name && (point.score ?? 0) >= POSE.confidence) {
+      mapped.set(point.name, mapVideoPoint(point, fit));
+    }
+  }
+  return mapped;
+}
+
+export function torsoLength(points: ReadonlyMap<string, Point>, canvasHeight: number): number {
+  const leftShoulder = points.get('left_shoulder');
+  const rightShoulder = points.get('right_shoulder');
+  const leftHip = points.get('left_hip');
+  const rightHip = points.get('right_hip');
+  if (!leftShoulder || !rightShoulder || !leftHip || !rightHip) {
+    return canvasHeight * BUMPERS.fallbackTorsoRatio;
+  }
+  return Math.hypot(
+    (leftShoulder.x + rightShoulder.x - leftHip.x - rightHip.x) / 2,
+    (leftShoulder.y + rightShoulder.y - leftHip.y - rightHip.y) / 2,
+  );
+}
+
+export class PoseBumpers {
+  private readonly motions = new Map<BumperName, BumperMotion>();
+  private capturedAt?: number;
+  private startedAt = 0;
+  private interval = 0;
+
+  update(points: ReadonlyMap<string, Point>, canvasHeight: number, scale: number, captureMs: number, now: number): void {
+    const torso = torsoLength(points, canvasHeight);
+    const interval = this.capturedAt === undefined ? 0 : captureMs - this.capturedAt;
+    for (const name of POSE.keypoints) {
+      const raw = points.get(name);
+      if (!raw) {
+        this.motions.delete(name);
+        continue;
+      }
+      const old = this.motions.get(name);
+      const target: Bumper = {
+        ...smoothPoint(raw, old?.target, interval / 1000),
+        name,
+        radius: bumperRadius(name, torso, scale),
+      };
+      this.motions.set(name, { from: old ? this.interpolate(old, now) : target, target });
+    }
+    this.interval = interval;
+    this.startedAt = now;
+    this.capturedAt = captureMs;
+  }
+
+  at(now: number): Bumper[] {
+    return Array.from(this.motions.values(), (motion) => this.interpolate(motion, now));
+  }
+
+  reset(): void {
+    this.motions.clear();
+    this.capturedAt = undefined;
+  }
+
+  private interpolate({ from, target }: BumperMotion, now: number): Bumper {
+    const fraction = this.interval > 0 ? clamp((now - this.startedAt) / this.interval, 0, 1) : 1;
+    return { ...target, x: lerp(from.x, target.x, fraction), y: lerp(from.y, target.y, fraction) };
+  }
+}

@@ -3,6 +3,11 @@ import { createDetector, movenet, SupportedModels } from '@tensorflow-models/pos
 import type { Keypoint, PoseDetector } from '@tensorflow-models/pose-detection';
 import { POSE } from '../config';
 
+export interface PoseSample {
+  keypoints: readonly Keypoint[];
+  capturedAt: number;
+}
+
 export class MoveNetDetector {
   private inFlight = false;
   private disposed = false;
@@ -12,7 +17,7 @@ export class MoveNetDetector {
   private lowFpsMs = 0;
   private reducedRate = false;
   private frame = 0;
-  private keypoints: readonly Keypoint[] = [];
+  private sample?: PoseSample;
 
   private constructor(
     private readonly detector: PoseDetector,
@@ -30,15 +35,19 @@ export class MoveNetDetector {
     return new MoveNetDetector(detector, onError);
   }
 
-  get latestKeypoints(): readonly Keypoint[] {
-    return this.keypoints;
+  get latestSample(): PoseSample | undefined {
+    return this.sample;
+  }
+
+  get performanceMode(): boolean {
+    return this.reducedRate;
   }
 
   setSuspended(suspended: boolean): void {
     if (this.suspended === suspended) return;
     this.suspended = suspended;
     this.revision++;
-    this.keypoints = [];
+    this.sample = undefined;
     this.lastVideoTime = -1;
     this.lowFpsMs = 0;
     this.frame = 0;
@@ -65,9 +74,10 @@ export class MoveNetDetector {
   private async estimate(video: HTMLVideoElement): Promise<void> {
     this.inFlight = true;
     const revision = this.revision;
+    const capturedAt = performance.now();
     try {
       const [pose] = await this.detector.estimatePoses(video);
-      if (!this.disposed && revision === this.revision) this.keypoints = pose?.keypoints ?? [];
+      if (!this.disposed && revision === this.revision) this.sample = { keypoints: pose?.keypoints ?? [], capturedAt };
     } catch {
       if (!this.disposed && revision === this.revision) this.onError();
     } finally {

@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
-import { DISPLAY, POSE } from '../../config';
+import { DIFFICULTIES, DISPLAY, PLAY } from '../../config';
 import { detectLocale, localeEvents, t } from '../../i18n';
-import type { MoveNetDetector } from '../../pose/detector';
-import { coverFit, mapVideoPoint } from '../../pose/mapping';
-import type { CoverFit, Point } from '../../pose/mapping';
+import { mappedPose, PoseBumpers } from '../../pose/bumpers';
+import type { MoveNetDetector, PoseSample } from '../../pose/detector';
+import { coverFit } from '../../pose/mapping';
+import type { CoverFit } from '../../pose/mapping';
+import type { Play, PlayInput } from './Play';
 
 type Preview = 'permission' | 'camera' | 'demo';
 
@@ -15,12 +17,14 @@ export class Boot extends Phaser.Scene {
   private readonly cameraTitle = document.querySelector<HTMLElement>('#camera-title')!;
   private readonly privacy = document.querySelector<HTMLElement>('#camera-privacy')!;
   private readonly status = document.querySelector<HTMLElement>('#demo-status')!;
+  private readonly cameraError = document.querySelector<HTMLElement>('#camera-error')!;
+  private readonly performanceNote = document.querySelector<HTMLElement>('#performance-mode')!;
   private readonly start = document.querySelector<HTMLButtonElement>('#start-camera')!;
   private readonly skip = document.querySelector<HTMLButtonElement>('#skip-camera')!;
-  private graphics!: Phaser.GameObjects.Graphics;
+  private readonly poseBumpers = new PoseBumpers();
   private detector?: MoveNetDetector;
+  private sample?: PoseSample;
   private fit?: CoverFit;
-  private pointer?: Point;
   private preview: Preview = 'permission';
   private request = 0;
 
@@ -29,7 +33,6 @@ export class Boot extends Phaser.Scene {
   }
 
   create(): void {
-    this.graphics = this.add.graphics();
     this.shade.style.opacity = String(DISPLAY.videoDim);
     this.renderText();
     this.showPreview('permission');
@@ -37,29 +40,35 @@ export class Boot extends Phaser.Scene {
     this.skip.addEventListener('click', this.showDemo);
     this.video.addEventListener('resize', this.fitVideo);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitVideo);
-    this.input.on('pointermove', this.movePointer);
-    this.input.on('pointerdown', this.movePointer);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     localeEvents.addEventListener('change', this.renderText);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
   }
 
   update(): void {
-    this.graphics.clear();
-    if (document.hidden) return;
-    if (this.preview === 'demo' && this.pointer) this.drawDot(this.pointer);
-    if (!this.detector || !this.fit) return;
+    if (document.hidden || !this.detector || !this.fit) return;
     this.detector.update(this.video, this.game.loop.rawDelta);
-    for (const name of POSE.keypoints) {
-      const point = this.detector.latestKeypoints.find((keypoint) => keypoint.name === name);
-      if (point && (point.score ?? 0) >= POSE.confidence) {
-        this.drawDot(mapVideoPoint(point, this.fit));
-      }
+    this.performanceNote.hidden = !this.detector.performanceMode;
+    const now = performance.now();
+    const sample = this.detector.latestSample;
+    if (sample && sample !== this.sample) {
+      this.sample = sample;
+      this.poseBumpers.update(
+        mappedPose(sample.keypoints, this.fit), this.scale.height,
+        DIFFICULTIES[PLAY.defaultDifficulty].bumperScale, sample.capturedAt, now,
+      );
     }
+    this.activePlay()?.setCameraBumpers(this.poseBumpers.at(now));
   }
 
-  private drawDot(point: Point): void {
-    this.graphics.fillStyle(DISPLAY.dotColor).fillCircle(point.x, point.y, DISPLAY.dotRadius);
+  private activePlay(): Play | undefined {
+    return this.scene.isActive('Play') ? this.scene.get('Play') as Play : undefined;
+  }
+
+  private play(input: PlayInput): void {
+    const play = this.activePlay();
+    if (play) play.setInput(input);
+    else this.scene.launch('Play', { input });
   }
 
   private renderText = (): void => {
@@ -68,6 +77,8 @@ export class Boot extends Phaser.Scene {
     this.cameraTitle.textContent = t('permission.title');
     this.privacy.textContent = t('permission.body');
     this.status.textContent = t('play.demoBanner');
+    this.cameraError.textContent = t('permission.inUse');
+    this.performanceNote.textContent = t('play.performanceMode');
     this.start.textContent = `📷 ${t('permission.allow')}`;
     this.skip.textContent = `👋 ${t('permission.skip')}`;
   };
@@ -80,6 +91,7 @@ export class Boot extends Phaser.Scene {
     this.start.hidden = preview === 'camera';
     this.skip.hidden = preview === 'demo';
     this.video.hidden = this.shade.hidden = preview !== 'camera';
+    if (preview !== 'camera') this.performanceNote.hidden = true;
   }
 
   private startCamera = async (): Promise<void> => {
@@ -87,6 +99,7 @@ export class Boot extends Phaser.Scene {
     const request = this.request;
     this.start.disabled = true;
     this.skip.hidden = false;
+    this.cameraError.hidden = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -116,9 +129,14 @@ export class Boot extends Phaser.Scene {
         return;
       }
       this.detector = detector;
+      this.play('camera');
       this.onVisibilityChange();
-    } catch {
-      if (request === this.request) this.showDemo();
+    } catch (error) {
+      if (request === this.request) {
+        this.showDemo();
+        this.cameraError.hidden = !(error instanceof DOMException
+          && (error.name === 'NotReadableError' || error.name === 'TrackStartError'));
+      }
     } finally {
       if (request === this.request) this.start.disabled = false;
     }
@@ -128,6 +146,10 @@ export class Boot extends Phaser.Scene {
     const { videoWidth: width, videoHeight: height } = this.video;
     if (!width || !height) return;
     const fit = coverFit(this.scale.gameSize, { width, height });
+    if (this.fit && (fit.scale !== this.fit.scale || fit.offsetX !== this.fit.offsetX || fit.offsetY !== this.fit.offsetY)) {
+      this.resetPose();
+      if (this.preview === 'camera') this.activePlay()?.setInput('camera');
+    }
     this.fit = fit;
     Object.assign(this.video.style, {
       width: `${width * fit.scale}px`,
@@ -139,18 +161,21 @@ export class Boot extends Phaser.Scene {
 
   private onVisibilityChange = (): void => {
     this.detector?.setSuspended(document.hidden);
-    if (document.hidden) this.graphics.clear();
-  };
-
-  private movePointer = (pointer: Phaser.Input.Pointer): void => {
-    if (this.preview === 'demo') this.pointer = { x: pointer.x, y: pointer.y };
+    this.activePlay()?.setSuspended(document.hidden);
+    if (document.hidden) this.resetPose();
   };
 
   private showDemo = (): void => {
     this.stopCamera();
     this.start.disabled = false;
     this.showPreview('demo');
+    this.play('demo');
   };
+
+  private resetPose(): void {
+    this.sample = undefined;
+    this.poseBumpers.reset();
+  }
 
   private stopCamera(): void {
     this.request++;
@@ -161,7 +186,8 @@ export class Boot extends Phaser.Scene {
       for (const track of stream.getTracks()) track.stop();
     }
     this.video.srcObject = null;
-    this.fit = this.pointer = undefined;
+    this.fit = undefined;
+    this.resetPose();
   }
 
   private shutdown(): void {
@@ -170,8 +196,6 @@ export class Boot extends Phaser.Scene {
     this.skip.removeEventListener('click', this.showDemo);
     this.video.removeEventListener('resize', this.fitVideo);
     this.scale.off(Phaser.Scale.Events.RESIZE, this.fitVideo);
-    this.input.off('pointermove', this.movePointer);
-    this.input.off('pointerdown', this.movePointer);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     localeEvents.removeEventListener('change', this.renderText);
   }

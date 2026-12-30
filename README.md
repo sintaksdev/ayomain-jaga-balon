@@ -1,6 +1,6 @@
 # Balloon Keep-Up! / Jaga Balon!
 
-The M1 skeleton shows a mirrored camera feed and marks the nose, wrists, and knees with dots. Pose detection runs on this device with WebGL. No camera frames are sent anywhere. Without a camera, you can preview a dot controlled by your mouse or touch; balloon gameplay is not part of M1.
+Keep the falling balloons in the air with your head, hands, or knees. Pose detection runs on this device with WebGL; no camera frames are sent anywhere. You can also play using a mouse or touchscreen.
 
 ## Run locally
 
@@ -11,7 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open the localhost address printed by Vite. Select **Turn On Camera**, grant access, and move your head, hands, and knees to check that the dots follow them. Resize the window to check that the dots stay aligned. Stand where the camera can see you in good light. MoveNet SinglePose tracks one person at a time.
+Open the localhost address printed by Vite. Select **Turn On Camera**, grant access, and stand where the camera can see you in good light. The circles follow your nose, wrists, and knees. Select **Play Without Camera** to try the same balloon physics with one circle following your pointer or touch. MoveNet SinglePose tracks one person at a time.
+
+M2 uses Easy physics for a continuous practice round. Difficulty selection, scoring, and the full round flow come in M3.
 
 Use `localhost` or HTTPS for camera access; `file://` is not a supported way to run the app.
 

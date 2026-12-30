@@ -5,13 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <style>
-      :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+      :root {
+        color-scheme: light;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        --primary: #2563eb;
+        --deep-blue: #1e40af;
+        --surface: #ffffff;
+        --off-white: #f9fafb;
+        --slate: #14181f;
+      }
       html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-      main { position: relative; background: #17233a; }
+      main { position: relative; background: var(--off-white); color: var(--slate); }
       video, #game, #video-shade { position: absolute; }
       video { transform: scaleX(-1); }
       #game, #video-shade { inset: 0; }
-      #video-shade { background: #000; pointer-events: none; }
+      #video-shade { background: var(--slate); pointer-events: none; }
       #game { touch-action: none; }
       #controls {
         position: absolute;
@@ -22,27 +30,33 @@
         max-width: calc(100% - 2rem);
         padding: 1rem;
         border-radius: 1rem;
-        background: #17233a;
+        background: var(--surface);
+        border: 1px solid #dbeafe;
         text-align: center;
       }
       #controls[data-mode="camera"], #controls[data-mode="demo"] {
-        inset: auto auto 1rem 50%;
-        transform: translateX(-50%);
+        inset: auto 0.75rem 0.75rem auto;
+        max-width: min(21rem, calc(100% - 1.5rem));
+        padding: 0.5rem;
+        transform: none;
       }
-      h1 { margin: 0; font-size: 1.6rem; }
+      h1 { margin: 0; font-size: 1.6rem; color: var(--deep-blue); }
       p { margin: 0.75rem 0; }
+      #performance-mode { font-size: 0.875rem; }
       button {
         min-height: 64px;
         margin: 0.25rem;
         padding: 0.5rem 1rem;
         border: 0;
         border-radius: 0.75rem;
-        background: #ffdf45;
-        color: #17233a;
+        background: var(--primary);
+        color: var(--surface);
         font: inherit;
         font-weight: 700;
         cursor: pointer;
       }
+      button:hover { background: var(--deep-blue); }
+      button:focus-visible { outline: 3px solid var(--deep-blue); outline-offset: 3px; }
     </style>
   </head>
   <body>
@@ -54,7 +68,9 @@
         <h1 id="game-title"></h1>
         <p id="camera-title"></p>
         <p id="camera-privacy"></p>
+        <p id="camera-error" role="status" hidden></p>
         <p id="demo-status" role="status" hidden></p>
+        <p id="performance-mode" role="status" hidden></p>
         <button id="start-camera" type="button"></button>
         <button id="skip-camera" type="button"></button>
       </section>
