@@ -7,7 +7,7 @@
 //   URLs (<bucket>.is3.cloudhost.id) do not resolve. Path-style is required.
 // - Cloudflare Workers cannot be relied on to override the Host header, and
 //   with path-style URLs no override is needed at all.
-// - The bucket grants public read only under the play/ prefix
+// - The bucket grants public read only under the play-sintaksdev/ prefix
 //   (scripts/bucket-policy.json).
 export default {
   async fetch(request) {
@@ -17,7 +17,7 @@ export default {
       path = "/index.html";
     }
 
-    const targetUrl = `https://is3.cloudhost.id/cdn.sintaks.dev/play${path}${url.search}`;
+    const targetUrl = `https://is3.cloudhost.id/cdn.sintaks.dev/play-sintaksdev${path}${url.search}`;
 
     return fetch(targetUrl, {
       method: request.method,

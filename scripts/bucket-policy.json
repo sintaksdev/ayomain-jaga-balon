@@ -2,13 +2,13 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "PublicReadPlayPrefix",
+      "Sid": "PublicReadPlaySintaksdevPrefix",
       "Effect": "Allow",
       "Principal": "*",
       "Action": "s3:GetObject",
       "Resource": [
-        "arn:aws:s3:::cdn.sintaks.dev/play",
-        "arn:aws:s3:::cdn.sintaks.dev/play/*"
+        "arn:aws:s3:::cdn.sintaks.dev/play-sintaksdev",
+        "arn:aws:s3:::cdn.sintaks.dev/play-sintaksdev/*"
       ]
     }
   ]

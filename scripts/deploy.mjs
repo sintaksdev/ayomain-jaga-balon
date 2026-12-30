@@ -9,7 +9,7 @@ const endpoint = process.env.S3_ENDPOINT ?? "https://is3.cloudhost.id";
 const region = process.env.S3_REGION ?? "ap-southeast-3";
 const profile = process.env.S3_PROFILE ?? "sintaks";
 const bucket = process.env.S3_BUCKET ?? "cdn.sintaks.dev";
-const prefix = process.env.S3_PREFIX ?? "play";
+const prefix = process.env.S3_PREFIX ?? "play-sintaksdev";
 const dryRun = process.env.DEPLOY_DRY_RUN === "1";
 // is3 throttles under load, so the concurrency default is deliberately low;
 // tune with S3_UPLOAD_CONCURRENCY (a higher value caused hung connections).

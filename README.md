@@ -44,25 +44,25 @@ VITE_BASE=/ayomain-jaga-balon/ npm run preview
 
 ## Deploy to play.sintaks.dev (IDCloudHost S3)
 
-`scripts/deploy.mjs` publishes `dist/` under the `play/` prefix of the shared `cdn.sintaks.dev` bucket on the IDCloudHost S3-compatible endpoint (`is3.cloudhost.id`), reusing the `sintaks` AWS CLI profile. A Cloudflare worker proxies `https://play.sintaks.dev/` onto that prefix, so the game is built with the default `/` base.
+`scripts/deploy.mjs` publishes `dist/` under the `play-sintaksdev/` prefix of the shared `cdn.sintaks.dev` bucket on the IDCloudHost S3-compatible endpoint (`is3.cloudhost.id`), reusing the `sintaks` AWS CLI profile. A Cloudflare worker proxies `https://play.sintaks.dev/` onto that prefix, so the game is built with the default `/` base.
 
 ```bash
 npm run deploy       # production build + upload
 npm run deploy:dry   # build and print the upload plan without touching the bucket
 ```
 
-The script mirrors `dist/` exactly into the `play/` prefix (`s3 sync --delete` is prefix-scoped, so nothing else in the shared bucket is touched), then re-uploads `index.html` with `no-cache` and every content-hashed asset with `public, max-age=31536000, immutable`, with bounded concurrency, timeouts, and backoff retries (is3 throttles under load). Because the REST endpoint has no website-index behavior, it also creates explicit HTML alias objects for the `play/` and `play` keys. It refuses to deploy a build whose asset paths do not use the default `/` base.
+The script mirrors `dist/` exactly into the `play-sintaksdev/` prefix (`s3 sync --delete` is prefix-scoped, so nothing else in the shared bucket is touched), then re-uploads `index.html` with `no-cache` and every content-hashed asset with `public, max-age=31536000, immutable`, with bounded concurrency, timeouts, and backoff retries (is3 throttles under load). Because the REST endpoint has no website-index behavior, it also creates explicit HTML alias objects for the `play-sintaksdev/` and `play-sintaksdev` keys. It refuses to deploy a build whose asset paths do not use the default `/` base.
 
 Public access and edge routing are one-time setup, both versioned in this repo:
 
 ```bash
-# grant public read under the play/ prefix only (scripts/bucket-policy.json)
+# grant public read under the play-sintaksdev/ prefix only (scripts/bucket-policy.json)
 aws s3api put-bucket-policy --bucket cdn.sintaks.dev \
   --policy file://scripts/bucket-policy.json \
   --profile sintaks --endpoint-url https://is3.cloudhost.id --region ap-southeast-3
 ```
 
-`scripts/cloudflare-worker.js` is the worker that serves `play.sintaks.dev` from the bucket. It must use path-style is3 URLs (`https://is3.cloudhost.id/cdn.sintaks.dev/play<path>`): is3 is Ceph RGW with no wildcard DNS, so virtual-host-style hosts do not resolve, and Cloudflare Workers cannot be relied on to override the `Host` header.
+`scripts/cloudflare-worker.js` is the worker that serves `play.sintaks.dev` from the bucket. It must use path-style is3 URLs (`https://is3.cloudhost.id/cdn.sintaks.dev/play-sintaksdev<path>`): is3 is Ceph RGW with no wildcard DNS, so virtual-host-style hosts do not resolve, and Cloudflare Workers cannot be relied on to override the `Host` header.
 
 Environment overrides: `S3_ENDPOINT`, `S3_REGION`, `S3_PROFILE`, `S3_BUCKET`, `S3_PREFIX`, `S3_UPLOAD_CONCURRENCY`, `S3_UPLOAD_TIMEOUT_MS`, `S3_UPLOAD_RETRIES`, `DEPLOY_DRY_RUN`.
 
