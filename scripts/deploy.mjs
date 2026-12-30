@@ -8,7 +8,8 @@ const execFileAsync = promisify(execFile);
 const endpoint = process.env.S3_ENDPOINT ?? "https://is3.cloudhost.id";
 const region = process.env.S3_REGION ?? "ap-southeast-3";
 const profile = process.env.S3_PROFILE ?? "sintaks";
-const bucket = process.env.S3_BUCKET ?? "play.sintaks.dev";
+const bucket = process.env.S3_BUCKET ?? "cdn.sintaks.dev";
+const prefix = process.env.S3_PREFIX ?? "play";
 const dryRun = process.env.DEPLOY_DRY_RUN === "1";
 // is3 throttles under load, so the concurrency default is deliberately low;
 // tune with S3_UPLOAD_CONCURRENCY (a higher value caused hung connections).
@@ -26,11 +27,13 @@ if (!existsSync("dist/index.html")) {
   process.exit(1);
 }
 
-// The game is served from the bucket root, so the production build must use
-// the default `/` base — a GitHub Pages build would reference the wrong paths.
+// The Cloudflare worker transparently proxies play.sintaks.dev onto the
+// bucket prefix, so the game is effectively served from the domain root and
+// the build must use the default `/` base — subpath builds would reference
+// assets at paths the worker never sees.
 const indexHtml = readFileSync("dist/index.html", "utf8");
-if (indexHtml.includes("ayomain-jaga-balon")) {
-  console.error("dist/index.html was built with the GitHub Pages base. Rebuild with plain `npm run build` (no VITE_BASE) before deploying to play.sintaks.dev.");
+if (!indexHtml.includes('src="/assets/') || indexHtml.includes("ayomain-jaga-balon")) {
+  console.error("dist/index.html was not built with the default `/` base. Rebuild with plain `npm run build` (no VITE_BASE) — npm run deploy does this for you.");
   process.exit(1);
 }
 
@@ -53,20 +56,26 @@ const contentTypeOf = (file) => contentTypes[file.slice(file.lastIndexOf("."))];
 const hashedAsset = /^[^/]+-[A-Za-z0-9_-]{8}\.(js|css|woff2)$/;
 const immutableAssets = readdirSync("dist/assets")
   .filter((entry) => hashedAsset.test(entry) && statSync(join("dist/assets", entry)).isFile())
-  .map((entry) => ({ key: `assets/${entry}`, file: join("dist/assets", entry) }));
+  .map((entry) => ({ key: `${prefix}/assets/${entry}`, file: join("dist/assets", entry) }));
 
 // Header-sensitive re-upload targets. index.html must never be cached: a stale
 // copy would pin returning players to an old release even though every asset
-// it references is content-hashed.
+// it references is content-hashed. The REST endpoint has no website-index
+// behavior, so the folder path needs explicit alias objects: `prefix/` for the
+// trailing-slash URL and `prefix` for the bare one (both are distinct keys and
+// can coexist with the prefix).
+const html = { file: "dist/index.html", cacheControl: "no-cache, no-store, must-revalidate", contentType: "text/html; charset=utf-8" };
 const targets = [
-  { key: "index.html", file: "dist/index.html", cacheControl: "no-cache, no-store, must-revalidate" },
+  { key: `${prefix}/index.html`, ...html },
+  { key: `${prefix}/`, ...html },
+  { key: prefix, ...html },
   ...immutableAssets.map((target) => ({ ...target, cacheControl: "public, max-age=31536000, immutable" })),
 ];
 
 // Upload one object with explicit cache/content headers, bounded time, and
 // backoff retries: is3 can stall connections under concurrency, so a hung
 // request must fail (and retry) instead of blocking a worker forever.
-const upload = async ({ key, file, cacheControl }) => {
+const upload = async ({ key, file, cacheControl, contentType }) => {
   const args = [
     "s3api",
     "put-object",
@@ -80,8 +89,8 @@ const upload = async ({ key, file, cacheControl }) => {
     "--cache-control",
     cacheControl,
   ];
-  const contentType = contentTypeOf(file);
-  if (contentType) args.push("--content-type", contentType);
+  const type = contentType ?? contentTypeOf(file);
+  if (type) args.push("--content-type", type);
 
   let lastError = null;
   for (let attempt = 0; attempt <= uploadRetries; attempt += 1) {
@@ -125,8 +134,10 @@ async function worker() {
 
 const start = Date.now();
 
-console.log(`$ aws s3 sync dist s3://${bucket} --delete`);
-if (!dryRun) execFileSync("aws", ["s3", "sync", "dist", `s3://${bucket}`, "--delete", ...baseArgs], { stdio: "inherit" });
+// sync is scoped to the prefix, so --delete only ever removes objects under
+// `prefix/` — everything else in the shared cdn bucket is untouched.
+console.log(`$ aws s3 sync dist s3://${bucket}/${prefix} --delete`);
+if (!dryRun) execFileSync("aws", ["s3", "sync", "dist", `s3://${bucket}/${prefix}`, "--delete", ...baseArgs], { stdio: "inherit" });
 
 await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
@@ -137,5 +148,5 @@ if (failed.length > 0) {
 }
 
 console.log(
-  `${dryRun ? "Dry run complete" : "Deployed"}: ${bucket} · ${immutableAssets.length} immutable assets + index.html cache headers in ${Math.round((Date.now() - start) / 1000)}s`,
+  `${dryRun ? "Dry run complete" : "Deployed"}: ${bucket}/${prefix} · ${immutableAssets.length} immutable assets + index.html cache headers in ${Math.round((Date.now() - start) / 1000)}s`,
 );

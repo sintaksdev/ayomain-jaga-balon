@@ -13,7 +13,7 @@ npm run dev
 
 Open the localhost address printed by Vite. On the permission screen, select **Turn On Camera** and grant access, or choose **Play Without Camera** for mouse or touch. With the camera on, move either hand to steer the ring and hold it over a mode card until it fills. Classic and Challenge then show a difficulty screen with a separate best score for each tier; Zen skips that step. Move your hand away after each selection. The camera stays on between rounds so you can select menus by hand. Choose **Switch to Mouse** in the menu or **Play Without Camera** from Pause to turn it off.
 
-You can play seated at a desk or standing. Each round begins with **3–2–1–Go!**, without calibration. Only your hands can bump balloons, and one visible hand is enough to play or resume. If neither hand is visible for three seconds, the game pauses until a hand returns. The menu cursor adjusts its reach so you do not have to stretch across the camera image. MoveNet SinglePose tracks one person at a time.
+You can play seated at a desk or standing. Each round begins with **3–2–1–Go!**, without calibration. Only your hands can bump balloons, and one visible hand is enough to play or resume. If neither hand is visible for three seconds, the game pauses until a hand returns. The menu cursor adjusts its reach so you do not have to stretch across the camera image. MoveNet MultiPose locks onto one player, so other people in frame cannot steal the tracking.
 
 Choose **Play** for Classic (keep your hearts), **Zen Mode** for untimed Easy practice with no losing, or **60-Second Challenge** for a timed round with no hearts. Classic and Challenge use the selected Easy, Medium, or Hard difficulty. Gold balloons earn triple points. Best scores stay on this device; if the browser blocks storage, scores are kept in memory until the page is reloaded. Change language from the menu or pause screen.
 
@@ -44,16 +44,27 @@ VITE_BASE=/ayomain-jaga-balon/ npm run preview
 
 ## Deploy to play.sintaks.dev (IDCloudHost S3)
 
-`scripts/deploy.mjs` publishes `dist/` to the `play.sintaks.dev` bucket on the IDCloudHost S3-compatible endpoint (`is3.cloudhost.id`), reusing the `sintaks` AWS CLI profile.
+`scripts/deploy.mjs` publishes `dist/` under the `play/` prefix of the shared `cdn.sintaks.dev` bucket on the IDCloudHost S3-compatible endpoint (`is3.cloudhost.id`), reusing the `sintaks` AWS CLI profile. A Cloudflare worker proxies `https://play.sintaks.dev/` onto that prefix, so the game is built with the default `/` base.
 
 ```bash
 npm run deploy       # production build + upload
 npm run deploy:dry   # build and print the upload plan without touching the bucket
 ```
 
-The script mirrors `dist/` exactly (`s3 sync --delete`), then re-uploads `index.html` with `no-cache` and every content-hashed asset with `public, max-age=31536000, immutable`, with bounded concurrency, timeouts, and backoff retries (is3 throttles under load). It refuses to deploy a GitHub Pages build: production deploys must use the default `/` base because the game is served from the domain root.
+The script mirrors `dist/` exactly into the `play/` prefix (`s3 sync --delete` is prefix-scoped, so nothing else in the shared bucket is touched), then re-uploads `index.html` with `no-cache` and every content-hashed asset with `public, max-age=31536000, immutable`, with bounded concurrency, timeouts, and backoff retries (is3 throttles under load). Because the REST endpoint has no website-index behavior, it also creates explicit HTML alias objects for the `play/` and `play` keys. It refuses to deploy a build whose asset paths do not use the default `/` base.
 
-Environment overrides: `S3_ENDPOINT`, `S3_REGION`, `S3_PROFILE`, `S3_BUCKET`, `S3_UPLOAD_CONCURRENCY`, `S3_UPLOAD_TIMEOUT_MS`, `S3_UPLOAD_RETRIES`, `DEPLOY_DRY_RUN`.
+Public access and edge routing are one-time setup, both versioned in this repo:
+
+```bash
+# grant public read under the play/ prefix only (scripts/bucket-policy.json)
+aws s3api put-bucket-policy --bucket cdn.sintaks.dev \
+  --policy file://scripts/bucket-policy.json \
+  --profile sintaks --endpoint-url https://is3.cloudhost.id --region ap-southeast-3
+```
+
+`scripts/cloudflare-worker.js` is the worker that serves `play.sintaks.dev` from the bucket. It must use path-style is3 URLs (`https://is3.cloudhost.id/cdn.sintaks.dev/play<path>`): is3 is Ceph RGW with no wildcard DNS, so virtual-host-style hosts do not resolve, and Cloudflare Workers cannot be relied on to override the `Host` header.
+
+Environment overrides: `S3_ENDPOINT`, `S3_REGION`, `S3_PROFILE`, `S3_BUCKET`, `S3_PREFIX`, `S3_UPLOAD_CONCURRENCY`, `S3_UPLOAD_TIMEOUT_MS`, `S3_UPLOAD_RETRIES`, `DEPLOY_DRY_RUN`.
 
 ## Model
 
