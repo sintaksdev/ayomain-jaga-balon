@@ -20,6 +20,7 @@ export class MoveNetDetector {
   private reducedRate = false;
   private frame = 0;
   private sample?: PoseSample;
+  private lastEstimateAt = -Infinity;
   private readonly personLock = new PersonLock();
 
   private constructor(
@@ -53,6 +54,7 @@ export class MoveNetDetector {
     this.lastVideoTime = -1;
     this.lowFpsMs = 0;
     this.frame = 0;
+    this.lastEstimateAt = -Infinity;
     this.personLock.reset();
   }
 
@@ -64,7 +66,10 @@ export class MoveNetDetector {
     if (this.reducedRate && this.frame % POSE.reducedFrameInterval !== 0) return;
     if (this.inFlight || video.readyState < video.HAVE_CURRENT_DATA
         || video.currentTime === this.lastVideoTime) return;
+    const now = performance.now();
+    if (now - this.lastEstimateAt < POSE.inferenceIntervalMs) return;
     this.lastVideoTime = video.currentTime;
+    this.lastEstimateAt = now;
     void this.estimate(video);
   }
 

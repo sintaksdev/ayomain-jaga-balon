@@ -11,10 +11,14 @@ export const POSE = {
   reducedFrameInterval: 2,
   personMaxJumpRatio: 0.3,
   personLostMs: 600,
+  inferenceIntervalMs: 50,
+  cameraWidth: 640,
+  cameraHeight: 480,
 } as const;
 
 export const BUMPERS = {
   radius: 34,
+  palmExtension: 0.35,
   fistMs: 180,
   maxCollisionStep: 14,
 } as const;
@@ -33,8 +37,8 @@ export function roundDifficulty(mode: GameMode, selected: Difficulty): Difficult
 }
 
 export const BALLOONS = {
-  minRadius: 34,
-  maxRadius: 46,
+  minRadius: 41,
+  maxRadius: 55,
   minDriftAmplitude: 10,
   maxDriftAmplitude: 30,
   minDriftFrequency: 0.5,

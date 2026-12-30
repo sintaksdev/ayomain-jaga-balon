@@ -20,6 +20,23 @@ export interface ScoredPoint extends Point {
   score: number;
 }
 
+
+const PALM: Record<string, string> = { left_wrist: 'left_elbow', right_wrist: 'right_elbow' };
+
+/**
+ * MoveNet's wrist keypoint sits at the wrist joint, but players aim with the
+ * center of their palm. Extending the wrist along the forearm direction (away
+ * from the elbow) lands mid-palm for a typical open hand. Falls back to the
+ * raw wrist when the elbow is missing or unreliable.
+ */
+export function palmPoint(wrist: Point, elbow: Point | undefined): Point {
+  if (!elbow) return wrist;
+  return {
+    x: wrist.x + (wrist.x - elbow.x) * BUMPERS.palmExtension,
+    y: wrist.y + (wrist.y - elbow.y) * BUMPERS.palmExtension,
+  };
+}
+
 export function visibleHands(points: readonly PosePoint[]): readonly BumperName[] {
   return POSE.wrists.filter((name) => points.some((point) => point.name === name && (point.score ?? 0) >= POSE.confidence));
 }
@@ -29,6 +46,15 @@ export function scoredPose(points: readonly PosePoint[], fit: CoverFit): Readonl
   for (const point of points) {
     if (!point.name) continue;
     mapped.set(point.name, { ...mapVideoPoint(point, fit), score: point.score ?? 0 });
+  }
+  for (const [wrist, elbow] of Object.entries(PALM)) {
+    const hand = mapped.get(wrist);
+    const arm = mapped.get(elbow);
+    if (hand && arm && arm.score >= POSE.confidence) {
+      const palm = palmPoint(hand, arm);
+      hand.x = palm.x;
+      hand.y = palm.y;
+    }
   }
   return mapped;
 }
@@ -61,6 +87,11 @@ export function mappedPose(points: readonly PosePoint[], fit: CoverFit): Readonl
     if (point.name && (point.score ?? 0) >= POSE.confidence) {
       mapped.set(point.name, mapVideoPoint(point, fit));
     }
+  }
+  for (const [wrist, elbow] of Object.entries(PALM)) {
+    const hand = mapped.get(wrist);
+    const arm = mapped.get(elbow);
+    if (hand && arm) mapped.set(wrist, palmPoint(hand, arm));
   }
   return mapped;
 }

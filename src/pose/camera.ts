@@ -34,7 +34,7 @@ class Camera {
     const request = this.request;
     try {
       if (!navigator.mediaDevices?.getUserMedia) return 'unavailable';
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user' } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: POSE.cameraWidth }, height: { ideal: POSE.cameraHeight } } });
       if (request !== this.request) {
         for (const track of stream.getTracks()) track.stop();
         return 'cancelled';

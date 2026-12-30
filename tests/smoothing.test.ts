@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers, visibleHands } from '../src/pose/bumpers';
+import { bumperRadius, mappedPose, palmPoint, PlayerLostTimer, PoseBumpers, visibleHands } from '../src/pose/bumpers';
 import { coverFit } from '../src/pose/mapping';
 import { smoothPoint } from '../src/pose/smoothing';
 
@@ -85,5 +85,28 @@ describe('bumper mapping and scale', () => {
     tracker.update(mappedPose(points.filter(({ name }) => name !== 'left_wrist'), coverFit(size, size)),
       1, 80, 80);
     expect(tracker.at(80).map(({ name }) => name)).toEqual(['right_wrist']);
+  });
+});
+
+describe('palm estimation', () => {
+  it('extends the wrist along the forearm direction toward mid-palm', () => {
+    // hand held up, elbow directly below wrist: palm is above the wrist
+    expect(palmPoint({ x: 100, y: 100 }, { x: 100, y: 200 })).toEqual({ x: 100, y: 65 });
+    // arm horizontal: palm is to the right of the wrist
+    expect(palmPoint({ x: 200, y: 100 }, { x: 100, y: 100 })).toEqual({ x: 235, y: 100 });
+  });
+
+  it('falls back to the raw wrist when the elbow is missing', () => {
+    expect(palmPoint({ x: 100, y: 100 }, undefined)).toEqual({ x: 100, y: 100 });
+  });
+
+  it('shifts mapped wrist positions toward the palm when the elbow is visible', () => {
+    const size = { width: 640, height: 480 };
+    const pose = mappedPose([
+      { name: 'left_wrist', x: 320, y: 150, score: 0.9 },
+      { name: 'left_elbow', x: 320, y: 250, score: 0.9 },
+    ], coverFit(size, size));
+    // mirrored x is unchanged for centered points; y extends upward beyond the wrist
+    expect(pose.get('left_wrist')!.y).toBeLessThan(150);
   });
 });
