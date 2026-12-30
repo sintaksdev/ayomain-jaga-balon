@@ -8,6 +8,10 @@ export interface Size {
   height: number;
 }
 
+export function isInVideo({ x, y }: Point, { width, height }: Size): boolean {
+  return x >= 0 && y >= 0 && x < width && y < height;
+}
+
 export interface CoverFit {
   scale: number;
   offsetX: number;

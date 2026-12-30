@@ -1,8 +1,10 @@
-import { roundDifficulty } from './config';
+import { AUDIO, roundDifficulty } from './config';
 import type { Difficulty, GameMode } from './config';
 
 type BestKey = `best:${GameMode}:${Difficulty}`;
-type StorageKey = 'locale' | BestKey;
+type AudioKey = 'music' | 'sound';
+type AudioStorageKey = `settings:${AudioKey}`;
+type StorageKey = 'locale' | BestKey | AudioStorageKey;
 
 const memory = new Map<StorageKey, string>();
 
@@ -16,13 +18,24 @@ export function readStorage(key: StorageKey): string | null {
   }
 }
 
-export function writeStorage<K extends StorageKey>(key: K, value: K extends 'locale' ? 'en' | 'id' : `${number}`): void {
+export function writeStorage<K extends StorageKey>(key: K, value: K extends 'locale' ? 'en' | 'id'
+  : K extends AudioStorageKey ? 'on' | 'off' : `${number}`): void {
   try {
     globalThis.localStorage.setItem(key, value);
     memory.delete(key);
   } catch {
     memory.set(key, value);
   }
+}
+
+export function audioEnabled(key: AudioKey): boolean {
+  const stored = readStorage(`settings:${key}`);
+  if (stored === 'on' || stored === 'off') return stored === 'on';
+  return key === 'music' ? AUDIO.musicEnabled : AUDIO.effectsEnabled;
+}
+
+export function toggleAudio(key: AudioKey): void {
+  writeStorage(`settings:${key}`, audioEnabled(key) ? 'off' : 'on');
 }
 
 function bestKey(mode: GameMode, difficulty: Difficulty): BestKey {

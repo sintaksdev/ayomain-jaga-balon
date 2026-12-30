@@ -3,13 +3,14 @@ import { PLAY, POSE } from '../../config';
 import { setLocale } from '../../i18n';
 import { visibleBumpers } from '../../pose/bumpers';
 import { camera } from '../../pose/camera';
-import { action, copy, group, languages, panel } from '../../ui/dom';
+import { action, audioSettings, copy, group, handHint, languages, panel } from '../../ui/dom';
 
 export type PauseReason = 'manual' | 'hidden' | 'lost';
 
 export interface PauseOptions {
   reason: PauseReason;
   resume: () => void;
+  usePointer: () => void;
   quit: () => void;
 }
 
@@ -33,14 +34,16 @@ export class Pause extends Phaser.Scene {
     this.leaving = false;
     this.countdownMs = 0;
     this.step = -1;
-    camera.setSuspended(!this.lost);
     this.refresh = panel(this, 'pause', (node) => {
       const message = this.step === -1 ? this.lost ? 'play.playerLost' : 'play.paused' : countdown[this.step];
       const heading = copy('h1', message);
       heading.setAttribute('aria-live', 'polite');
       const controls = group(action('play.quit', this.quit, { icon: '🏠' }));
       if (!this.lost) controls.prepend(action('play.resume', this.resume, { icon: '▶' }));
-      node.append(heading, controls, languages(setLocale));
+      if (camera.active) controls.append(action('permission.skip', this.usePointer, { icon: '👋' }));
+      node.append(heading);
+      if (camera.active) node.append(handHint());
+      node.append(controls, languages(setLocale), audioSettings(() => this.refresh()));
     });
     document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once('shutdown', () => document.removeEventListener('visibilitychange', this.onVisibility));
@@ -54,7 +57,6 @@ export class Pause extends Phaser.Scene {
       this.refresh();
       return;
     }
-    camera.update(this.game.loop.rawDelta, this.scale.gameSize);
     const visible = visibleBumpers(camera.sample?.keypoints ?? []).size;
     if (visible < POSE.minVisibleBumpers) {
       this.countdownMs = 0;
@@ -74,9 +76,14 @@ export class Pause extends Phaser.Scene {
   }
 
   private onVisibility = (): void => {
-    camera.setSuspended(!this.lost || document.hidden);
     this.countdownMs = 0;
     this.setStep(-1);
+  };
+
+  private usePointer = (): void => {
+    if (this.leaving || document.hidden) return;
+    this.options.usePointer();
+    this.resume();
   };
 
   private resume = (): void => {

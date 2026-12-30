@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
+import { audio } from '../game/Audio';
 import { getLocale, localeEvents, t } from '../i18n';
 import type { Locale } from '../i18n';
+import { audioEnabled, toggleAudio } from '../storage';
 
 type Params = Parameters<typeof t>[1];
 type TextTag = 'h1' | 'h2' | 'p' | 'span' | 'summary';
@@ -26,7 +28,10 @@ export function action(key: string, run: () => void, { icon, iconOnly, pressed, 
   button.textContent = iconOnly ? icon ?? '' : icon ? `${icon} ${label}` : label;
   if (iconOnly) button.setAttribute('aria-label', label);
   if (pressed !== undefined) button.setAttribute('aria-pressed', String(pressed));
-  button.addEventListener('click', run);
+  button.addEventListener('click', () => {
+    run();
+    audio.effect('select');
+  });
   return button;
 }
 
@@ -45,6 +50,34 @@ export function languages(choose: (locale: Locale) => void): HTMLElement {
   nodes.setAttribute('role', 'group');
   nodes.setAttribute('aria-label', t('settings.language'));
   return nodes;
+}
+
+export function illustration(): HTMLImageElement {
+  const image = document.createElement('img');
+  image.className = 'balloon-illustration';
+  image.src = `${import.meta.env.BASE_URL}assets/illustrations/balloon-crew.svg`;
+  image.alt = '';
+  image.setAttribute('aria-hidden', 'true');
+  image.draggable = false;
+  return image;
+}
+
+export function handHint(): HTMLElement {
+  const hint = copy('p', 'hand.hint');
+  hint.className = 'hand-hint';
+  return hint;
+}
+
+export function audioSettings(refresh: () => void): HTMLElement {
+  const disclosure = document.createElement('details');
+  disclosure.id = 'audio-settings';
+  const toggles = (['sound', 'music'] as const).map((key) => action(`settings.${key}`, () => {
+    toggleAudio(key);
+    audio.sync();
+    refresh();
+  }, { icon: key === 'sound' ? '🔊' : '♫', pressed: audioEnabled(key) }));
+  disclosure.append(copy('summary', 'menu.settings'), group(...toggles));
+  return disclosure;
 }
 
 export function uiRegion(scene: Phaser.Scene, kind: string, className: string): HTMLElement {

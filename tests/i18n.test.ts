@@ -54,13 +54,19 @@ describe('localization', () => {
     expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
   });
 
-  it('matches every supplied translation verbatim and keeps only the two approved added messages', () => {
+  it('matches every supplied translation verbatim and keeps only the added camera and hand messages', () => {
     const spec = readFileSync(new URL('../specifications.md', import.meta.url), 'utf8');
     const strings = [...spec.matchAll(/^\| `([\w.]+)` \| (.+?) \| (.+?) \|$/gm)];
     expect(strings).toHaveLength(59);
     for (const [index, locale] of [en, id].entries()) {
       const table = Object.fromEntries(strings.map(([_, key, ...translations]) => [key, translations[index]]));
-      expect(locale).toEqual({ ...table, 'permission.inUse': expect.any(String), 'play.performanceMode': expect.any(String) });
+      expect(locale).toEqual({
+        ...table,
+        'permission.inUse': expect.any(String),
+        'play.performanceMode': expect.any(String),
+        'hand.hint': expect.any(String),
+        'calibration.seated': expect.any(String),
+      });
     }
   });
 

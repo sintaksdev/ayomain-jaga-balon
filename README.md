@@ -11,9 +11,13 @@ npm ci
 npm run dev
 ```
 
-Open the localhost address printed by Vite. Choose English or Bahasa Indonesia, then pick a mode and difficulty. Select **Turn On Camera**, grant access, and stand where the camera can see you in good light. The circles follow your nose, wrists, and knees. Select **Play Without Camera** to try the same balloon physics with a mouse or touchscreen. MoveNet SinglePose tracks one person at a time.
+Open the localhost address printed by Vite. On the permission screen, select **Turn On Camera** and grant access, or choose **Play Without Camera** for mouse or touch. With the camera on, move either hand to steer the ring; hold it over a control until it fills to choose a language, difficulty, mode, or pause action. Move the hand away after each selection. The camera stays on between rounds so you can select menus by hand. Switch to mouse or touch from the menu or pause screen to turn it off.
+
+You can play seated at a desk or standing. In good light, show your face and at least one hand to start the round. Your hips and knees can stay out of frame; visible hands and your head are enough to play. The menu cursor adjusts to your upper body so you can reach controls without stretching across the full camera image. MoveNet SinglePose tracks one person at a time.
 
 Choose **Play** for Classic (keep your hearts), **Zen Mode** for untimed Easy practice with no losing, or **60-Second Challenge** for a timed round with no hearts. Classic and Challenge use the selected Easy, Medium, or Hard difficulty. Gold balloons earn triple points. Best scores stay on this device; if the browser blocks storage, scores are kept in memory until the page is reloaded. Change language from the menu or pause screen.
+
+**Settings** in the menu and pause screen lets you turn music and sound effects on or off independently. The illustrations, music, and sound effects are original static assets hosted with the game. The soundtrack starts after the first permission-screen interaction, as required by browser autoplay policies.
 
 Use `localhost` or HTTPS for camera access; `file://` is not a supported way to run the app.
 

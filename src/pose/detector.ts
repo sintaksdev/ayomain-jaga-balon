@@ -2,6 +2,7 @@ import { ready, setBackend } from '@tensorflow/tfjs';
 import { createDetector, movenet, SupportedModels } from '@tensorflow-models/pose-detection';
 import type { Keypoint, PoseDetector } from '@tensorflow-models/pose-detection';
 import { POSE } from '../config';
+import { isInVideo } from './mapping';
 
 export interface PoseSample {
   keypoints: readonly Keypoint[];
@@ -75,9 +76,12 @@ export class MoveNetDetector {
     this.inFlight = true;
     const revision = this.revision;
     const capturedAt = performance.now();
+    const size = { width: video.videoWidth, height: video.videoHeight };
     try {
       const [pose] = await this.detector.estimatePoses(video);
-      if (!this.disposed && revision === this.revision) this.sample = { keypoints: pose?.keypoints ?? [], capturedAt };
+      if (!this.disposed && revision === this.revision) {
+        this.sample = { keypoints: pose?.keypoints.filter((point) => isInVideo(point, size)) ?? [], capturedAt };
+      }
     } catch {
       if (!this.disposed && revision === this.revision) this.onError();
     } finally {

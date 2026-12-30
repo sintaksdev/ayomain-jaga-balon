@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { coverFit, mapVideoPoint } from '../src/pose/mapping';
+import { coverFit, isInVideo, mapVideoPoint } from '../src/pose/mapping';
 
 const video = { width: 640, height: 480 };
 
 describe('mirrored cover-fit', () => {
+  it('rejects estimated landmarks past the edge of the camera capture', () => {
+    expect(isInVideo({ x: 0, y: 479.999 }, video)).toBe(true);
+    expect(isInVideo({ x: 500, y: 512 }, video)).toBe(false);
+    expect(isInVideo({ x: 640, y: 400 }, video)).toBe(false);
+    expect(isInVideo({ x: -1, y: 220 }, video)).toBe(false);
+  });
+
   it('maps the center to the center across aspect ratios', () => {
     for (const canvas of [{ width: 1280, height: 720 }, { width: 300, height: 600 }]) {
       expect(mapVideoPoint({ x: 320, y: 240 }, coverFit(canvas, video))).toEqual({

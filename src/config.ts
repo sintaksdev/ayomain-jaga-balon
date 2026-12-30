@@ -57,10 +57,36 @@ export const PLAY = {
   defaultDifficulty: 'easy',
   maxFrameMs: 100,
   hitAnimationMs: 300,
-  hitSfxSeconds: 0.16,
-  missSfxSeconds: 0.28,
   challengeMs: 60_000,
   countdownStepMs: 1000,
+} as const;
+
+export const HAND_NAV = {
+  dwellMs: 850,
+  pauseDwellMs: 1400,
+  repeatDelayMs: 380,
+  holdRadiusPx: 27,
+  releaseRadiusPx: 42,
+  sampleMaxAgeMs: 380,
+  smoothingAlpha: 0.58,
+  reachSmoothingAlpha: 0.2,
+  reachGain: 1.35,
+  minReachWidthRatio: 0.22,
+  maxReachWidthRatio: 0.38,
+  reachHeightRatio: 0.27,
+  reachCenterBelowShoulderRatio: 0.045,
+  shoulderBelowNoseRatio: 0.16,
+  shoulderReachScale: 0.95,
+  scrollZonePx: 45,
+  scrollSpeedPxPerSecond: 420,
+} as const;
+
+export const AUDIO = {
+  musicEnabled: true,
+  effectsEnabled: true,
+  musicVolume: 0.25,
+  effectsVolume: 0.4,
+  tracks: { music: 'music', select: 'select', hit: 'hit', golden: 'golden', miss: 'miss', finish: 'finish' },
 } as const;
 
 export const SCORING = {

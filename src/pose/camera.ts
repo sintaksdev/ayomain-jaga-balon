@@ -67,9 +67,9 @@ class Camera {
   }
 
   update(delta: number, size: Size): void {
-    if (document.hidden) return;
+    if (document.hidden || !this.detector) return;
     this.layout(size);
-    this.detector?.update(this.video, delta);
+    this.detector.update(this.video, delta);
   }
 
   layout({ width, height }: Size): void {

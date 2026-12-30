@@ -73,4 +73,21 @@ describe('bumper mapping and scale', () => {
     lost.reset();
     expect(lost.update(0, 1)).toBe(false);
   });
+
+  it('keeps seated head and wrist bumpers active and uses the torso fallback with no visible hips', () => {
+    const size = { width: 800, height: 600 };
+    const points = [
+      { name: 'nose', score: 0.9, x: 370, y: 190 },
+      { name: 'right_wrist', score: 0.9, x: 470, y: 270 },
+      { name: 'left_shoulder', score: 0.8, x: 270, y: 270 },
+      { name: 'right_shoulder', score: 0.8, x: 470, y: 280 },
+      { name: 'right_knee', score: 0.1, x: 500, y: 590 },
+    ];
+    const tracker = new PoseBumpers();
+    tracker.update(mappedPose(points, coverFit(size, size)), size.height, 1, 0, 0);
+    expect(tracker.at(20).map(({ name, radius }) => [name, radius])).toEqual([
+      ['nose', 67.5], ['right_wrist', 60],
+    ]);
+    expect(new PlayerLostTimer().update(visibleBumpers(points).size, 5000)).toBe(false);
+  });
 });

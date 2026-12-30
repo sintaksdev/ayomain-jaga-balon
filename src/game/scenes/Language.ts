@@ -1,19 +1,22 @@
 import Phaser from 'phaser';
 import { setLocale } from '../../i18n';
-import { copy, languages, panel } from '../../ui/dom';
+import { camera } from '../../pose/camera';
+import { copy, handHint, illustration, languages, panel } from '../../ui/dom';
+import type { MenuOptions } from './Menu';
 
 export class Language extends Phaser.Scene {
   constructor() {
     super('Language');
   }
 
-  create(): void {
-    panel(this, 'language', (node) => node.append(
-      copy('h1', 'language.title'),
-      languages((locale) => {
+  create(options: MenuOptions): void {
+    panel(this, 'language', (node) => {
+      node.append(illustration(), copy('h1', 'language.title'));
+      if (camera.active) node.append(handHint());
+      node.append(languages((locale) => {
         setLocale(locale);
-        this.scene.start('Menu');
-      }),
-    ));
+        this.scene.start('Menu', options);
+      }));
+    });
   }
 }

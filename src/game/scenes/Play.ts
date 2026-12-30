@@ -11,6 +11,7 @@ import { clamp, lerp } from '../../pose/smoothing';
 import { saveBestScore } from '../../storage';
 import { onLocale } from '../../ui/dom';
 import { Hud } from '../../ui/Hud';
+import { audio } from '../Audio';
 import { Balloon, collisionSubsteps, positionBody } from '../Balloon';
 import { scoreHit, scoreMiss, startingScore } from '../Scoring';
 import type { RoundScore } from '../Scoring';
@@ -55,7 +56,6 @@ export class Play extends Phaser.Scene {
   private readonly bumperBodies = new Map<BumperName, Phaser.Physics.Arcade.Body>();
   private readonly balloons: Balloon[] = [];
   private readonly labels: HitLabel[] = [];
-  private readonly tones = new Set<OscillatorNode>();
   private elapsedMs = 0;
   private challengeMs = 0;
   private suspended = false;
@@ -107,7 +107,6 @@ export class Play extends Phaser.Scene {
     this.previousBumpers.clear();
     if (mode === 'camera') {
       camera.show(this.scale.gameSize);
-      camera.setSuspended(false);
     } else {
       camera.stop();
     }
@@ -177,7 +176,7 @@ export class Play extends Phaser.Scene {
           balloon.body.destroy();
           this.balloons.splice(i, 1);
           this.score = scoreMiss(this.score);
-          this.playTone('miss');
+          audio.effect('miss');
           this.events.emit('balloon-missed', balloon);
           if (this.score.hearts === 0) {
             this.finishRound();
@@ -194,7 +193,6 @@ export class Play extends Phaser.Scene {
 
   private trackCamera(): Bumper[] {
     const now = performance.now();
-    camera.update(this.game.loop.rawDelta, this.scale.gameSize);
     const { sample, fit } = camera;
     if (fit !== this.poseFit) {
       this.pose.reset();
@@ -233,26 +231,20 @@ export class Play extends Phaser.Scene {
     if (this.suspended || this.ending) return;
     this.suspended = true;
     this.hud.setPaused(true);
-    this.stopTones();
-    camera.setSuspended(reason !== 'lost');
     const data: PauseOptions = {
       reason,
       resume: () => {
         if (this.mode === 'camera' && !camera.active) this.setInput('demo');
-        camera.setSuspended(false);
         this.resetPose();
         this.previousBumpers.clear();
         this.suspended = false;
         this.hud.setPaused(false);
         this.updateHud();
-        if (this.sound instanceof Phaser.Sound.WebAudioSoundManager && this.sound.context.state === 'suspended') {
-          void this.sound.context.resume().catch(() => undefined);
-        }
         this.scene.resume();
       },
+      usePointer: () => this.setInput('demo'),
       quit: () => {
         if (this.roundMode === 'zen') saveBestScore(this.roundMode, this.difficulty, this.score.points);
-        camera.stop();
         this.scene.stop();
       },
     };
@@ -295,6 +287,7 @@ export class Play extends Phaser.Scene {
       this.graphics.lineStyle(2, DISPLAY.white, 0.9).strokeEllipse(x, y, 2 * radius * (1 + squash), 2 * radius * (1 - squash));
       const knot = y + radius * (1 - squash);
       this.graphics.fillTriangle(x, knot - 4, x + 6, knot + 7, x - 6, knot + 7);
+      if (!balloon.golden) this.drawFace(x, y, radius, squash);
       if (balloon.golden) {
         this.drawStar(x, y, radius * 0.45, DISPLAY.darkSlate);
         if (!this.reducedMotion.matches) {
@@ -325,6 +318,19 @@ export class Play extends Phaser.Scene {
     this.graphics.fillStyle(color).fillPoints(points, true);
   }
 
+  private drawFace(x: number, y: number, radius: number, squash: number): void {
+    const w = radius * (1 + squash);
+    const h = radius * (1 - squash);
+    this.graphics.fillStyle(DISPLAY.white, 0.85).fillEllipse(x - w * 0.48, y - h * 0.52, w * 0.22, h * 0.3);
+    for (const side of [-1, 1]) {
+      const eyeX = x + side * w * 0.24;
+      this.graphics.fillStyle(DISPLAY.white).fillCircle(eyeX, y - h * 0.1, w * 0.115);
+      this.graphics.fillStyle(DISPLAY.darkSlate).fillCircle(eyeX + w * 0.025, y - h * 0.09, w * 0.058);
+    }
+    this.graphics.lineStyle(w * 0.05, DISPLAY.darkSlate);
+    this.graphics.beginPath().arc(x, y + h * 0.045, w * 0.22, 0.15 * Math.PI, 0.85 * Math.PI).strokePath();
+  }
+
   private onHit(balloon: Balloon): void {
     const { x, y } = balloon.body.center;
     const { score, earned } = scoreHit(this.score, balloon.golden);
@@ -338,38 +344,8 @@ export class Play extends Phaser.Scene {
       strokeThickness: 4,
     }).setOrigin(0.5);
     this.labels.push({ text, y: text.y, born: this.elapsedMs, points: earned });
-    this.playTone('hit');
+    audio.effect(balloon.golden ? 'golden' : 'hit');
     this.events.emit('balloon-hit', balloon);
-  }
-
-  private playTone(kind: 'hit' | 'miss'): void {
-    if (!(this.sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
-    const { context, destination, mute } = this.sound;
-    if (mute || context.state !== 'running') return;
-    const tone = context.createOscillator();
-    const gain = context.createGain();
-    const start = context.currentTime;
-    const hit = kind === 'hit';
-    const end = start + (hit ? PLAY.hitSfxSeconds : PLAY.missSfxSeconds);
-    tone.type = 'sine';
-    tone.frequency.setValueAtTime(hit ? 280 : 310, start);
-    tone.frequency.exponentialRampToValueAtTime(hit ? 540 : 220, end);
-    gain.gain.setValueAtTime(hit ? 0.14 : 0.08, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(gain).connect(destination);
-    this.tones.add(tone);
-    tone.onended = () => {
-      this.tones.delete(tone);
-      tone.disconnect();
-      gain.disconnect();
-    };
-    tone.start(start);
-    tone.stop(end);
-  }
-
-  private stopTones(): void {
-    for (const tone of this.tones) tone.stop();
-    this.tones.clear();
   }
 
   private setBounds({ width, height }: Phaser.Structs.Size): void {
@@ -407,7 +383,6 @@ export class Play extends Phaser.Scene {
   };
 
   private shutdown(): void {
-    this.stopTones();
     this.balloons.length = this.labels.length = 0;
     this.bumperBodies.clear();
     this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize);

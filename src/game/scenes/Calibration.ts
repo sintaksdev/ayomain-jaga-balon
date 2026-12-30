@@ -25,7 +25,6 @@ export class Calibration extends Phaser.Scene {
     this.head = this.hands = this.leaving = false;
     this.performanceMode = camera.performanceMode;
     camera.show(this.scale.gameSize);
-    camera.setSuspended(false);
     this.outline = this.add.graphics();
     this.resize();
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -35,10 +34,10 @@ export class Calibration extends Phaser.Scene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.resize);
     });
     this.refresh = panel(this, 'calibration', (node) => {
-      node.append(copy('h1', 'calibration.title'));
+      node.append(copy('h1', 'calibration.seated'));
       if (this.head) node.append(copy('p', 'calibration.head'));
       if (this.hands) node.append(copy('p', 'calibration.hands'));
-      node.append(copy('p', this.head && this.hands ? 'calibration.ready' : 'calibration.center'));
+      if (this.head && this.hands) node.append(copy('p', 'calibration.ready'));
       if (this.performanceMode) node.append(copy('p', 'play.performanceMode'));
       node.append(action('permission.skip', () => this.demo(), { icon: '👋' }));
     });
@@ -50,7 +49,6 @@ export class Calibration extends Phaser.Scene {
       this.demo();
       return;
     }
-    camera.update(this.game.loop.rawDelta, this.scale.gameSize);
     const visible = visibleBumpers(camera.sample?.keypoints ?? []);
     const head = visible.has('nose');
     const hands = visible.has('left_wrist') || visible.has('right_wrist');
@@ -78,7 +76,6 @@ export class Calibration extends Phaser.Scene {
 
   private onVisibility = (): void => {
     this.readyMs = 0;
-    camera.setSuspended(document.hidden);
   };
 
   private demo(): void {
