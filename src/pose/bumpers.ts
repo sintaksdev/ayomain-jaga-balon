@@ -16,6 +16,27 @@ export interface PosePoint extends Point {
   score?: number;
 }
 
+export function visibleBumpers(points: readonly PosePoint[]): ReadonlySet<BumperName> {
+  const names = new Set<BumperName>();
+  for (const name of POSE.keypoints) {
+    if (points.some((point) => point.name === name && (point.score ?? 0) >= POSE.confidence)) names.add(name);
+  }
+  return names;
+}
+
+export class PlayerLostTimer {
+  private missingMs = 0;
+
+  update(visible: number, elapsedMs: number): boolean {
+    this.missingMs = visible < POSE.minVisibleBumpers ? this.missingMs + elapsedMs : 0;
+    return this.missingMs >= POSE.lostPlayerMs;
+  }
+
+  reset(): void {
+    this.missingMs = 0;
+  }
+}
+
 interface BumperMotion {
   from: Point;
   target: Bumper;

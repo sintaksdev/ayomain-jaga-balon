@@ -1,0 +1,81 @@
+import type Phaser from 'phaser';
+import { getLocale, localeEvents, t } from '../i18n';
+import type { Locale } from '../i18n';
+
+type Params = Parameters<typeof t>[1];
+type TextTag = 'h1' | 'h2' | 'p' | 'span' | 'summary';
+
+export function copy(tag: TextTag, key: string, params?: Params): HTMLElement {
+  const node = document.createElement(tag);
+  node.textContent = t(key, params);
+  return node;
+}
+
+interface ActionOptions {
+  icon?: string;
+  iconOnly?: boolean;
+  pressed?: boolean;
+  params?: Params;
+}
+
+export function action(key: string, run: () => void, { icon, iconOnly, pressed, params }: ActionOptions = {}): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.control = key;
+  const label = t(key, params);
+  button.textContent = iconOnly ? icon ?? '' : icon ? `${icon} ${label}` : label;
+  if (iconOnly) button.setAttribute('aria-label', label);
+  if (pressed !== undefined) button.setAttribute('aria-pressed', String(pressed));
+  button.addEventListener('click', run);
+  return button;
+}
+
+export function group(...children: HTMLElement[]): HTMLDivElement {
+  const element = document.createElement('div');
+  element.className = 'actions';
+  element.append(...children);
+  return element;
+}
+
+export function languages(choose: (locale: Locale) => void): HTMLElement {
+  const nodes = group(
+    action('language.en', () => choose('en'), { icon: '🇬🇧', pressed: getLocale() === 'en' }),
+    action('language.id', () => choose('id'), { icon: '🇮🇩', pressed: getLocale() === 'id' }),
+  );
+  nodes.setAttribute('role', 'group');
+  nodes.setAttribute('aria-label', t('settings.language'));
+  return nodes;
+}
+
+export function uiRegion(scene: Phaser.Scene, kind: string, className: string): HTMLElement {
+  const node = document.createElement('section');
+  node.dataset.scene = kind;
+  node.className = className;
+  document.querySelector('#ui')!.append(node);
+  scene.events.once('shutdown', () => node.remove());
+  return node;
+}
+
+export function onLocale(scene: Phaser.Scene, refresh: () => void): void {
+  localeEvents.addEventListener('change', refresh);
+  scene.events.once('shutdown', () => localeEvents.removeEventListener('change', refresh));
+}
+
+export function panel(scene: Phaser.Scene, kind: string, render: (node: HTMLElement) => void): () => void {
+  const layer = uiRegion(scene, kind, 'panel-layer');
+  const card = document.createElement('div');
+  card.className = 'panel';
+  layer.append(card);
+  const refresh = () => {
+    const active = document.activeElement;
+    const focused = active instanceof HTMLButtonElement && card.contains(active) ? active.dataset.control : undefined;
+    const open = new Set(Array.from(card.querySelectorAll('details[open]'), (detail) => detail.id));
+    card.replaceChildren();
+    render(card);
+    for (const detail of card.querySelectorAll('details')) detail.open = open.has(detail.id);
+    if (focused) Array.from(card.querySelectorAll('button')).find((button) => button.dataset.control === focused)?.focus();
+  };
+  onLocale(scene, refresh);
+  refresh();
+  return refresh;
+}

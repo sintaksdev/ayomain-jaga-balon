@@ -1,11 +1,14 @@
-interface StorageValues {
-  locale: 'en' | 'id';
-}
+import { roundDifficulty } from './config';
+import type { Difficulty, GameMode } from './config';
 
-const memory: Partial<StorageValues> = {};
+type BestKey = `best:${GameMode}:${Difficulty}`;
+type StorageKey = 'locale' | BestKey;
 
-export function readStorage<K extends keyof StorageValues>(key: K): string | null {
-  if (memory[key] !== undefined) return memory[key];
+const memory = new Map<StorageKey, string>();
+
+export function readStorage(key: StorageKey): string | null {
+  const fallback = memory.get(key);
+  if (fallback !== undefined) return fallback;
   try {
     return globalThis.localStorage.getItem(key);
   } catch {
@@ -13,11 +16,26 @@ export function readStorage<K extends keyof StorageValues>(key: K): string | nul
   }
 }
 
-export function writeStorage<K extends keyof StorageValues>(key: K, value: StorageValues[K]): void {
-  memory[key] = value;
+export function writeStorage<K extends StorageKey>(key: K, value: K extends 'locale' ? 'en' | 'id' : `${number}`): void {
   try {
     globalThis.localStorage.setItem(key, value);
+    memory.delete(key);
   } catch {
-    return;
+    memory.set(key, value);
   }
+}
+
+function bestKey(mode: GameMode, difficulty: Difficulty): BestKey {
+  return `best:${mode}:${roundDifficulty(mode, difficulty)}`;
+}
+
+export function bestScore(mode: GameMode, difficulty: Difficulty): number {
+  const score = Number(readStorage(bestKey(mode, difficulty)));
+  return Number.isSafeInteger(score) && score >= 0 ? score : 0;
+}
+
+export function saveBestScore(mode: GameMode, difficulty: Difficulty, score: number): boolean {
+  if (!Number.isSafeInteger(score) || score <= bestScore(mode, difficulty)) return false;
+  writeStorage(bestKey(mode, difficulty), `${score}`);
+  return true;
 }

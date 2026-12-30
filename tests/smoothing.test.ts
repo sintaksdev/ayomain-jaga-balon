@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bumperRadius, mappedPose, PoseBumpers, torsoLength } from '../src/pose/bumpers';
+import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers, torsoLength, visibleBumpers } from '../src/pose/bumpers';
 import { coverFit } from '../src/pose/mapping';
 import { smoothPoint } from '../src/pose/smoothing';
 
@@ -55,5 +55,22 @@ describe('bumper mapping and scale', () => {
     expect(tracker.at(221)).toEqual([]);
     tracker.update(new Map([['nose', { x: 80, y: 10 }]]), 400, 1, 300, 310);
     expect(tracker.at(311)[0]).toMatchObject({ x: 80, vx: 0 });
+  });
+
+  it('requires two of the five landmarks and resets the continuous lost-player timer on recovery', () => {
+    const pts = [
+      { name: 'left_wrist', score: 0.3, x: 20, y: 35 },
+      { name: 'nose', score: 0.4, x: 10, y: 10 },
+      { name: 'left_knee', score: 0.2, x: 40, y: 50 },
+      { name: 'left_shoulder', score: 0.9, x: 25, y: 45 },
+    ];
+    expect(visibleBumpers(pts)).toEqual(new Set(['nose', 'left_wrist']));
+    const lost = new PlayerLostTimer();
+    expect(lost.update(1, 2999)).toBe(false);
+    expect(lost.update(2, 1)).toBe(false);
+    expect(lost.update(0, 2999)).toBe(false);
+    expect(lost.update(0, 1)).toBe(true);
+    lost.reset();
+    expect(lost.update(0, 1)).toBe(false);
   });
 });

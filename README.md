@@ -11,9 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open the localhost address printed by Vite. Select **Turn On Camera**, grant access, and stand where the camera can see you in good light. The circles follow your nose, wrists, and knees. Select **Play Without Camera** to try the same balloon physics with one circle following your pointer or touch. MoveNet SinglePose tracks one person at a time.
+Open the localhost address printed by Vite. Choose English or Bahasa Indonesia, then pick a mode and difficulty. Select **Turn On Camera**, grant access, and stand where the camera can see you in good light. The circles follow your nose, wrists, and knees. Select **Play Without Camera** to try the same balloon physics with a mouse or touchscreen. MoveNet SinglePose tracks one person at a time.
 
-M2 uses Easy physics for a continuous practice round. Difficulty selection, scoring, and the full round flow come in M3.
+Choose **Play** for Classic (keep your hearts), **Zen Mode** for untimed Easy practice with no losing, or **60-Second Challenge** for a timed round with no hearts. Classic and Challenge use the selected Easy, Medium, or Hard difficulty. Gold balloons earn triple points. Best scores stay on this device; if the browser blocks storage, scores are kept in memory until the page is reloaded. Change language from the menu or pause screen.
 
 Use `localhost` or HTTPS for camera access; `file://` is not a supported way to run the app.
 
@@ -29,7 +29,14 @@ The build includes TypeScript checking and emits the static site in `dist/`. To 
 
 ## Deploy to GitHub Pages
 
-In **Settings → Pages**, select **GitHub Actions** as the source. The workflow in `.github/workflows/deploy.yml` tests and builds on pushes to `main`, sets `VITE_BASE` to the repository subpath, and publishes `dist/`. Open the HTTPS Pages URL to test camera access.
+In **Settings → Pages**, select **GitHub Actions** as the source. The workflow in `.github/workflows/deploy.yml` installs dependencies with `npm ci`, tests and builds on pushes to `main`, sets `VITE_BASE` to `/<repository-name>/`, and publishes `dist/`. Open the HTTPS Pages URL (`https://<user>.github.io/<repository-name>/`) to test camera access. Scene navigation keeps the same URL and needs no router rewrites or backend.
+
+To preview the same subpath locally:
+
+```sh
+VITE_BASE=/ayomain-jaga-balon/ npm run build
+VITE_BASE=/ayomain-jaga-balon/ npm run preview
+```
 
 ## Model
 

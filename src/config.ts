@@ -3,6 +3,9 @@ export const POSE = {
   keypoints: ['nose', 'left_wrist', 'right_wrist', 'left_knee', 'right_knee'],
   smoothingAlpha: 0.5,
   maxBumperSpeed: 600,
+  calibrationMs: 2000,
+  lostPlayerMs: 3000,
+  minVisibleBumpers: 2,
   minFps: 15,
   lowFpsMs: 5000,
   reducedFrameInterval: 2,
@@ -22,6 +25,11 @@ export const DIFFICULTIES = {
 } as const;
 
 export type Difficulty = keyof typeof DIFFICULTIES;
+export type GameMode = 'classic' | 'zen' | 'challenge';
+
+export function roundDifficulty(mode: GameMode, selected: Difficulty): Difficulty {
+  return mode === 'zen' ? 'easy' : selected;
+}
 
 export const BALLOONS = {
   minRadius: 34,
@@ -50,11 +58,22 @@ export const PLAY = {
   maxFrameMs: 100,
   hitAnimationMs: 300,
   hitSfxSeconds: 0.16,
+  missSfxSeconds: 0.28,
+  challengeMs: 60_000,
+  countdownStepMs: 1000,
+} as const;
+
+export const SCORING = {
+  hitsPerMultiplier: 5,
+  maxMultiplier: 5,
+  goldenMultiplier: 3,
+  starThresholds: [100, 300, 600],
 } as const;
 
 export const DISPLAY = {
   videoDim: 0.35,
   bumperColor: 0x2563eb,
+  deepBlue: 0x1e40af,
   white: 0xffffff,
   darkSlate: 0x14181f,
   font: '"Plus Jakarta Sans", sans-serif',
