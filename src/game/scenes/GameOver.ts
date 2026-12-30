@@ -19,13 +19,25 @@ export class GameOver extends Phaser.Scene {
   create({ round, score, best }: GameOverOptions): void {
     audio.effect('finish');
     panel(this, 'game-over', (node) => {
-      node.append(illustration(), copy('h1', 'gameover.title'), copy('p', 'gameover.score', { n: score }));
+      const scoreLine = copy('p', 'gameover.score', { n: score });
+      scoreLine.className = 'gameover-score';
+      node.append(illustration(), copy('h1', 'gameover.title'), scoreLine);
       const stars = document.createElement('p');
       stars.className = 'stars';
       const earned = starCount(score);
-      stars.textContent = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+      for (let i = 0; i < 3; i++) {
+        const star = document.createElement('span');
+        star.className = 'star';
+        star.dataset.earned = String(i < earned);
+        star.textContent = i < earned ? '★' : '☆';
+        stars.append(star);
+      }
       node.append(stars);
-      if (best) node.append(copy('p', 'gameover.newBest'));
+      if (best) {
+        const badge = copy('p', 'gameover.newBest');
+        badge.className = 'new-best-badge';
+        node.append(badge);
+      }
       if (camera.active) node.append(handHint());
       const controls = group(
         action('gameover.again', () => this.scene.start('Play', round), { icon: '↻' }),

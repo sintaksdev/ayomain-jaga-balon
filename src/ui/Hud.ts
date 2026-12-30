@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { EFFECTS } from '../config';
 import type { CountdownKey } from '../game/countdown';
 import { comboMultiplier } from '../game/Scoring';
 import type { RoundScore } from '../game/Scoring';
@@ -19,6 +20,8 @@ export class Hud {
   private readonly points = document.createElement('span');
   private readonly combo = document.createElement('span');
   private readonly hearts = document.createElement('span');
+  private readonly heartsLabel = document.createElement('span');
+  private readonly heartsPips = document.createElement('span');
   private readonly time = document.createElement('span');
   private readonly demo = document.createElement('p');
   private readonly notice = document.createElement('p');
@@ -29,6 +32,13 @@ export class Hud {
   constructor(scene: Phaser.Scene, onPause: () => void) {
     this.root = uiRegion(scene, 'play', 'hud');
     this.pause = action('play.paused', onPause, { icon: '⏸', iconOnly: true });
+    this.points.className = 'hud-chip hud-score';
+    this.combo.className = 'hud-chip hud-combo';
+    this.hearts.className = 'hud-chip hud-hearts';
+    this.heartsPips.className = 'hud-heart-pips';
+    this.heartsPips.setAttribute('aria-hidden', 'true');
+    this.hearts.append(this.heartsLabel, this.heartsPips);
+    this.time.className = 'hud-chip hud-time';
     const stats = document.createElement('div');
     stats.className = 'hud-stats';
     stats.append(this.points, this.combo, this.hearts, this.time);
@@ -64,19 +74,33 @@ export class Hud {
   private renderCountdown(): void {
     this.countdown.hidden = this.countdownMessage === undefined;
     this.countdown.textContent = this.countdownMessage ? t(this.countdownMessage) : '';
+    if (this.countdownMessage) {
+      this.countdown.style.animation = 'none';
+      void this.countdown.offsetWidth;
+      this.countdown.style.animation = '';
+    }
   }
 
   private render(): void {
     this.renderCountdown();
     if (!this.current) return;
     const { score, remainingSeconds, demo, cameraInUse, performanceMode } = this.current;
+    const multiplier = comboMultiplier(score.combo);
     this.pause.setAttribute('aria-label', t('play.paused'));
     this.points.textContent = `${t('play.score')}: ${formatNumber(score.points)}`;
-    this.combo.textContent = t('play.combo', { n: comboMultiplier(score.combo) });
+    this.combo.textContent = t('play.combo', { n: multiplier });
+    this.combo.dataset.hot = String(multiplier > 1);
     this.hearts.hidden = score.hearts === null;
-    if (score.hearts !== null) this.hearts.textContent = `${t('play.hearts')}: ${formatNumber(score.hearts)} ♥`;
+    if (score.hearts !== null) {
+      this.heartsLabel.textContent = `${t('play.hearts')}: ${formatNumber(score.hearts)}`;
+      this.heartsPips.textContent = '♥'.repeat(Math.max(0, Math.min(score.hearts, 5)));
+      this.hearts.dataset.low = String(score.hearts <= 1);
+    }
     this.time.hidden = remainingSeconds === undefined;
-    if (remainingSeconds !== undefined) this.time.textContent = `${t('play.time')}: ${formatNumber(remainingSeconds)}`;
+    if (remainingSeconds !== undefined) {
+      this.time.textContent = `${t('play.time')}: ${formatNumber(remainingSeconds)}`;
+      this.time.dataset.low = String(remainingSeconds <= EFFECTS.challengeWarningSeconds);
+    }
     this.demo.hidden = !demo;
     this.demo.textContent = t('play.demoBanner');
     this.notice.hidden = !cameraInUse && !performanceMode;

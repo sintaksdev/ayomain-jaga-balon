@@ -46,7 +46,21 @@ export class Menu extends Phaser.Scene {
     const mode = this.selectedMode;
     node.dataset.step = mode ? 'difficulty' : 'mode';
     node.append(illustration(), copy('h1', 'game.title'));
-    if (mode) node.append(copy('p', mode === 'classic' ? 'menu.classic' : 'menu.challenge'));
+    const dots = document.createElement('div');
+    dots.className = 'step-dots';
+    dots.setAttribute('aria-hidden', 'true');
+    for (const active of [!mode, Boolean(mode)]) {
+      const dot = document.createElement('span');
+      dot.className = 'step-dot';
+      dot.dataset.active = String(active);
+      dots.append(dot);
+    }
+    node.append(dots);
+    if (mode) {
+      const modePill = copy('p', mode === 'classic' ? 'menu.classic' : 'menu.challenge');
+      modePill.className = 'menu-mode-pill';
+      node.append(modePill);
+    }
     const heading = copy('h2', mode ? 'menu.chooseDifficulty' : 'menu.chooseMode');
     heading.id = 'menu-step';
     heading.setAttribute('aria-live', 'polite');
@@ -64,7 +78,7 @@ export class Menu extends Phaser.Scene {
     if (mode) {
       for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[]) {
         choices.append(this.choice(`difficulty.${difficulty}`, difficultyIcons[difficulty],
-          () => this.play({ mode, difficulty }), bestScore(mode, difficulty)));
+          () => this.play({ mode, difficulty }), difficulty, bestScore(mode, difficulty)));
       }
       node.append(choices, group(action('menu.back', () => this.showStep(), { icon: '←' })));
     } else {
@@ -72,22 +86,27 @@ export class Menu extends Phaser.Scene {
         choices.append(this.choice(label, icon, () => {
           if (next === 'zen') this.play({ mode: next, difficulty: PLAY.defaultDifficulty });
           else this.showStep(next);
-        }, next === 'zen' ? bestScore(next, 'easy') : undefined));
+        }, next, next === 'zen' ? bestScore(next, 'easy') : undefined));
       }
       node.append(choices, this.tools());
     }
   }
 
-  private choice(key: string, icon: string, select: () => void, best?: number): HTMLButtonElement {
+  private choice(key: string, icon: string, select: () => void, accent: string, best?: number): HTMLButtonElement {
     const button = action(key, select, { handOnly: this.hasCamera });
     button.className = 'menu-choice';
+    button.dataset.accent = accent;
     if (this.hasCamera) button.setAttribute('aria-describedby', 'menu-hand-hint');
     const symbol = document.createElement('span');
     symbol.className = 'menu-icon';
     symbol.textContent = icon;
     symbol.setAttribute('aria-hidden', 'true');
     button.prepend(symbol);
-    if (best !== undefined) button.append(copy('span', 'menu.best', { n: best }));
+    if (best !== undefined) {
+      const badge = copy('span', 'menu.best', { n: best });
+      badge.className = 'menu-best';
+      button.append(badge);
+    }
     return button;
   }
 

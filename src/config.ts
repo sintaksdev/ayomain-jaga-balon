@@ -96,11 +96,26 @@ export const SCORING = {
   starThresholds: [100, 300, 600],
 } as const;
 
+export const EFFECTS = {
+  burstParticles: 9,
+  goldenBurstParticles: 14,
+  particleLifeMs: 460,
+  rippleLifeMs: 320,
+  lowZoneRatio: 0.18,
+  challengeWarningSeconds: 10,
+  stringSegments: 5,
+  stringLengthRatio: 1.05,
+  skyBubbles: 10,
+} as const;
+
 export const DISPLAY = {
   videoDim: 0.35,
   bumperColor: 0x2563eb,
+  bumperGlow: 0x60a5fa,
   deepBlue: 0x1e40af,
   white: 0xffffff,
   darkSlate: 0x14181f,
+  goldGlow: 0xfacc15,
+  dangerColor: 0xd55e00,
   font: '"Plus Jakarta Sans", sans-serif',
 } as const;
