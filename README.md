@@ -44,4 +44,4 @@ VITE_BASE=/ayomain-jaga-balon/ npm run preview
 
 ## Model
 
-The [Google MoveNet SinglePose Lightning TF.js v4 model](https://www.kaggle.com/models/google/movenet/tfJs/singlepose-lightning/4) (Apache 2.0) is vendored unmodified in `public/models/movenet-lightning/` with its license. The 192 × 192 model graph and both weight shards are fetched from the same static site as the app.
+The [Google MoveNet MultiPose Lightning TF.js model](https://www.kaggle.com/models/google/movenet/tfJs/multipose-lightning/1) (Apache 2.0) is vendored unmodified in `public/models/movenet-multipose/` with its license. The model graph and all weight shards are fetched from the same static site as the app. MultiPose is used so the game can lock onto a single player when several people are in frame.

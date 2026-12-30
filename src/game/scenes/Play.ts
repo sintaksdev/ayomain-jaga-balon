@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, DISPLAY, EFFECTS, PLAY, POSE, roundDifficulty } from '../../config';
+import { BUMPERS, DIFFICULTIES, DISPLAY, EFFECTS, PLAY, POSE, roundDifficulty } from '../../config';
 import type { Difficulty, GameMode } from '../../config';
 import { formatNumber } from '../../i18n';
 import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers } from '../../pose/bumpers';
@@ -73,6 +73,8 @@ export class Play extends Phaser.Scene {
   private poseFit?: CoverFit;
   private previousBumpers = new Map<BumperName, Bumper>();
   private readonly bumperBodies = new Map<BumperName, Phaser.Physics.Arcade.Body>();
+  private readonly handSprites = new Map<BumperName, Phaser.GameObjects.Text>();
+  private readonly contactAt = new Map<BumperName, number>();
   private readonly balloons: Balloon[] = [];
   private readonly labels: HitLabel[] = [];
   private readonly particles: BurstParticle[] = [];
@@ -103,13 +105,18 @@ export class Play extends Phaser.Scene {
     this.updateHud();
     this.setBounds(this.scale.gameSize);
     this.physics.world.setBoundsCollision(true, true, true, false);
+    const radius = bumperRadius(DIFFICULTIES[this.difficulty].bumperScale);
     for (const name of POSE.wrists) {
       const body = this.physics.add.body(0, 0);
       body.moves = false;
       body.setAllowGravity(false).setImmovable(true);
       body.enable = false;
       this.bumperBodies.set(name, body);
+      const hand = this.add.text(0, 0, '\u{1F590}\u{FE0F}', { fontSize: `${Math.round(radius * 1.9)}px` })
+        .setOrigin(0.5).setDepth(10).setVisible(false);
+      this.handSprites.set(name, hand);
     }
+    this.contactAt.clear();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.movePointer);
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.startPointer);
@@ -201,6 +208,7 @@ export class Play extends Phaser.Scene {
       for (let i = this.balloons.length - 1; i >= 0; i--) {
         const balloon = this.balloons[i];
         const overlaps = samples.filter(({ name }) => this.physics.overlap(balloon.body, this.bumperBodies.get(name)!));
+        for (const { name } of overlaps) this.contactAt.set(name, this.elapsedMs);
         if (balloon.finishStep(overlaps, this.elapsedMs)) this.onHit(balloon);
         if (balloon.body.top > height) {
           balloon.body.destroy();
@@ -237,8 +245,7 @@ export class Play extends Phaser.Scene {
     }
     if (sample && fit && sample !== this.poseSample) {
       this.poseSample = sample;
-      this.pose.update(mappedPose(sample.keypoints, fit), this.scale.height, DIFFICULTIES[this.difficulty].bumperScale,
-        sample.capturedAt, now);
+      this.pose.update(mappedPose(sample.keypoints, fit), DIFFICULTIES[this.difficulty].bumperScale, sample.capturedAt, now);
     }
     return this.pose.at(now);
   }
@@ -300,7 +307,7 @@ export class Play extends Phaser.Scene {
     return [{
       ...this.pointer,
       name,
-      radius: bumperRadius(0, DIFFICULTIES[this.difficulty].bumperScale),
+      radius: bumperRadius(DIFFICULTIES[this.difficulty].bumperScale),
       vx: clamp((this.pointer.x - from.x) / seconds, -limit, limit),
       vy: clamp((this.pointer.y - from.y) / seconds, -limit, limit),
     }];
@@ -313,13 +320,21 @@ export class Play extends Phaser.Scene {
       this.drawSkyBubbles(width, height);
     }
     this.drawDangerGlow(width, height);
-    for (const { x, y, radius, vx, vy } of bumpers) {
+    for (const name of POSE.wrists) {
+      this.handSprites.get(name)?.setVisible(false);
+    }
+    for (const { x, y, radius, vx, vy, name } of bumpers) {
       const speedRatio = clamp(Math.hypot(vx, vy) / POSE.maxBumperSpeed, 0, 1);
-      this.graphics.fillStyle(DISPLAY.bumperGlow, 0.14 + speedRatio * 0.1).fillCircle(x, y, radius + 10 + speedRatio * 6);
-      this.graphics.fillStyle(DISPLAY.bumperColor, 0.24).fillCircle(x, y, radius);
-      this.graphics.lineStyle(5, DISPLAY.bumperGlow, 0.35 + speedRatio * 0.25).strokeCircle(x, y, radius + 3);
-      this.graphics.lineStyle(2.5, DISPLAY.white, 0.94).strokeCircle(x, y, radius);
-      this.graphics.fillStyle(DISPLAY.white, 0.72).fillCircle(x, y, Math.max(5, radius * 0.14));
+      this.graphics.fillStyle(DISPLAY.bumperGlow, 0.12 + speedRatio * 0.08).fillCircle(x, y, radius + 8);
+      this.graphics.lineStyle(2.5, DISPLAY.white, 0.5).strokeCircle(x, y, radius);
+      const hand = this.handSprites.get(name);
+      if (hand) {
+        const gripping = this.elapsedMs - (this.contactAt.get(name) ?? -Infinity) < BUMPERS.fistMs;
+        hand.setText(gripping ? '\u{270A}' : '\u{1F590}\u{FE0F}')
+          .setPosition(x, y)
+          .setScale(gripping && !this.reducedMotion.matches ? 1.15 : 1)
+          .setVisible(true);
+      }
     }
     for (const balloon of this.balloons) {
       const { x, y } = balloon.body.center;

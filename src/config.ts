@@ -9,12 +9,13 @@ export const POSE = {
   minFps: 15,
   lowFpsMs: 5000,
   reducedFrameInterval: 2,
+  personMaxJumpRatio: 0.3,
+  personLostMs: 600,
 } as const;
 
 export const BUMPERS = {
-  fallbackTorsoRatio: 0.25,
-  minRadius: 28,
-  wristRadiusFactor: 0.4,
+  radius: 34,
+  fistMs: 180,
   maxCollisionStep: 14,
 } as const;
 

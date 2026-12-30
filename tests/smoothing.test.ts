@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers, torsoLength, visibleHands } from '../src/pose/bumpers';
+import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers, visibleHands } from '../src/pose/bumpers';
 import { coverFit } from '../src/pose/mapping';
 import { smoothPoint } from '../src/pose/smoothing';
 
@@ -31,29 +31,21 @@ describe('bumper mapping and scale', () => {
     expect(pose).toEqual(new Map([['left_wrist', { x: 480, y: 100 }]]));
   });
 
-  it('uses shoulder and hip midpoints with the specified ratios and minimum', () => {
-    const body = new Map([
-      ['left_shoulder', { x: -20, y: 0 }], ['right_shoulder', { x: 20, y: 0 }],
-      ['left_hip', { x: -16, y: 100 }], ['right_hip', { x: 16, y: 100 }],
-    ]);
-    expect(torsoLength(body, 800)).toBe(100);
-    expect(bumperRadius(100, 1)).toBe(40);
-    expect(bumperRadius(100, 1.3)).toBe(52);
-    expect(bumperRadius(100, 0.9)).toBe(36);
-    expect(bumperRadius(20, 0.9)).toBe(28);
-    body.delete('left_hip');
-    expect(torsoLength(body, 800)).toBe(200);
+  it('uses a fixed radius scaled only by difficulty', () => {
+    expect(bumperRadius(1)).toBe(34);
+    expect(bumperRadius(1.3)).toBeCloseTo(44.2);
+    expect(bumperRadius(0.9)).toBeCloseTo(30.6);
   });
 
   it('interpolates between pose samples and removes occluded landmarks', () => {
     const tracker = new PoseBumpers();
-    tracker.update(new Map([['left_wrist', { x: 0, y: 10 }]]), 400, 1, 0, 5);
-    tracker.update(new Map([['left_wrist', { x: 40, y: 10 }]]), 400, 1, 100, 105);
-    expect(tracker.at(155)).toEqual([{ name: 'left_wrist', x: 10, y: 10, vx: 200, vy: 0, radius: 40 }]);
+    tracker.update(new Map([['left_wrist', { x: 0, y: 10 }]]), 1, 0, 5);
+    tracker.update(new Map([['left_wrist', { x: 40, y: 10 }]]), 1, 100, 105);
+    expect(tracker.at(155)).toEqual([{ name: 'left_wrist', x: 10, y: 10, vx: 200, vy: 0, radius: 34 }]);
     expect(tracker.at(220)[0].x).toBe(20);
-    tracker.update(new Map(), 400, 1, 200, 220);
+    tracker.update(new Map(), 1, 200, 220);
     expect(tracker.at(221)).toEqual([]);
-    tracker.update(new Map([['left_wrist', { x: 80, y: 10 }]]), 400, 1, 300, 310);
+    tracker.update(new Map([['left_wrist', { x: 80, y: 10 }]]), 1, 300, 310);
     expect(tracker.at(311)[0]).toMatchObject({ x: 80, vx: 0 });
   });
 
@@ -75,7 +67,7 @@ describe('bumper mapping and scale', () => {
     expect(lost.update(0, 1)).toBe(false);
   });
 
-  it('creates only two wrist bumpers and uses the seated torso fallback with no visible hips', () => {
+  it('creates only two wrist bumpers with the fixed radius regardless of framing', () => {
     const size = { width: 800, height: 600 };
     const points = [
       { name: 'nose', score: 0.9, x: 370, y: 190 },
@@ -86,12 +78,12 @@ describe('bumper mapping and scale', () => {
       { name: 'right_knee', score: 0.9, x: 500, y: 590 },
     ];
     const tracker = new PoseBumpers();
-    tracker.update(mappedPose(points, coverFit(size, size)), size.height, 1, 0, 0);
+    tracker.update(mappedPose(points, coverFit(size, size)), 1, 0, 0);
     expect(tracker.at(20).map(({ name, radius }) => [name, radius])).toEqual([
-      ['left_wrist', 60], ['right_wrist', 60],
+      ['left_wrist', 34], ['right_wrist', 34],
     ]);
     tracker.update(mappedPose(points.filter(({ name }) => name !== 'left_wrist'), coverFit(size, size)),
-      size.height, 1, 80, 80);
+      1, 80, 80);
     expect(tracker.at(80).map(({ name }) => name)).toEqual(['right_wrist']);
   });
 });

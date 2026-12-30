@@ -3,6 +3,7 @@ import { createDetector, movenet, SupportedModels } from '@tensorflow-models/pos
 import type { Keypoint, PoseDetector } from '@tensorflow-models/pose-detection';
 import { POSE } from '../config';
 import { isInVideo } from './mapping';
+import { PersonLock } from './personTrack';
 
 export interface PoseSample {
   keypoints: readonly Keypoint[];
@@ -19,6 +20,7 @@ export class MoveNetDetector {
   private reducedRate = false;
   private frame = 0;
   private sample?: PoseSample;
+  private readonly personLock = new PersonLock();
 
   private constructor(
     private readonly detector: PoseDetector,
@@ -29,9 +31,8 @@ export class MoveNetDetector {
     if (!await setBackend('webgl')) throw new Error('WebGL backend unavailable');
     await ready();
     const detector = await createDetector(SupportedModels.MoveNet, {
-      modelType: movenet.modelType.SINGLEPOSE_LIGHTNING,
-      enableSmoothing: true,
-      modelUrl: `${import.meta.env.BASE_URL}models/movenet-lightning/model.json`,
+      modelType: movenet.modelType.MULTIPOSE_LIGHTNING,
+      modelUrl: `${import.meta.env.BASE_URL}models/movenet-multipose/model.json`,
     });
     return new MoveNetDetector(detector, onError);
   }
@@ -52,6 +53,7 @@ export class MoveNetDetector {
     this.lastVideoTime = -1;
     this.lowFpsMs = 0;
     this.frame = 0;
+    this.personLock.reset();
   }
 
   update(video: HTMLVideoElement, deltaMs: number): void {
@@ -78,9 +80,14 @@ export class MoveNetDetector {
     const capturedAt = performance.now();
     const size = { width: video.videoWidth, height: video.videoHeight };
     try {
-      const [pose] = await this.detector.estimatePoses(video);
+      const poses = await this.detector.estimatePoses(video);
       if (!this.disposed && revision === this.revision) {
-        this.sample = { keypoints: pose?.keypoints.filter((point) => isInVideo(point, size)) ?? [], capturedAt };
+        const people = poses.map((pose) => ({
+          ...pose,
+          keypoints: pose.keypoints.filter((point) => isInVideo(point, size)),
+        }));
+        const tracked = this.personLock.update(people, size.width, capturedAt);
+        this.sample = { keypoints: tracked?.keypoints ?? [], capturedAt };
       }
     } catch {
       if (!this.disposed && revision === this.revision) this.onError();

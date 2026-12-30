@@ -51,9 +51,8 @@ interface BumperMotion {
   target: Bumper;
 }
 
-export function bumperRadius(torsoLength: number, scale: number): number {
-  const baseRadius = Math.max(BUMPERS.minRadius, torsoLength * BUMPERS.wristRadiusFactor);
-  return Math.max(BUMPERS.minRadius, baseRadius * scale);
+export function bumperRadius(scale: number): number {
+  return BUMPERS.radius * scale;
 }
 
 export function mappedPose(points: readonly PosePoint[], fit: CoverFit): ReadonlyMap<string, Point> {
@@ -66,28 +65,13 @@ export function mappedPose(points: readonly PosePoint[], fit: CoverFit): Readonl
   return mapped;
 }
 
-export function torsoLength(points: ReadonlyMap<string, Point>, canvasHeight: number): number {
-  const leftShoulder = points.get('left_shoulder');
-  const rightShoulder = points.get('right_shoulder');
-  const leftHip = points.get('left_hip');
-  const rightHip = points.get('right_hip');
-  if (!leftShoulder || !rightShoulder || !leftHip || !rightHip) {
-    return canvasHeight * BUMPERS.fallbackTorsoRatio;
-  }
-  return Math.hypot(
-    (leftShoulder.x + rightShoulder.x - leftHip.x - rightHip.x) / 2,
-    (leftShoulder.y + rightShoulder.y - leftHip.y - rightHip.y) / 2,
-  );
-}
-
 export class PoseBumpers {
   private readonly motions = new Map<BumperName, BumperMotion>();
   private capturedAt?: number;
   private startedAt = 0;
   private interval = 0;
 
-  update(points: ReadonlyMap<string, Point>, canvasHeight: number, scale: number, captureMs: number, now: number): void {
-    const torso = torsoLength(points, canvasHeight);
+  update(points: ReadonlyMap<string, Point>, scale: number, captureMs: number, now: number): void {
     const interval = this.capturedAt === undefined ? 0 : captureMs - this.capturedAt;
     for (const name of POSE.wrists) {
       const raw = points.get(name);
@@ -99,7 +83,7 @@ export class PoseBumpers {
       const target: Bumper = {
         ...smoothPoint(raw, old?.target, interval / 1000),
         name,
-        radius: bumperRadius(torso, scale),
+        radius: bumperRadius(scale),
       };
       this.motions.set(name, { from: old ? this.interpolate(old, now) : target, target });
     }
