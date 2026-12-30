@@ -16,8 +16,21 @@ export interface PosePoint extends Point {
   score?: number;
 }
 
+export interface ScoredPoint extends Point {
+  score: number;
+}
+
 export function visibleHands(points: readonly PosePoint[]): readonly BumperName[] {
   return POSE.wrists.filter((name) => points.some((point) => point.name === name && (point.score ?? 0) >= POSE.confidence));
+}
+
+export function scoredPose(points: readonly PosePoint[], fit: CoverFit): ReadonlyMap<string, ScoredPoint> {
+  const mapped = new Map<string, ScoredPoint>();
+  for (const point of points) {
+    if (!point.name) continue;
+    mapped.set(point.name, { ...mapVideoPoint(point, fit), score: point.score ?? 0 });
+  }
+  return mapped;
 }
 
 export class PlayerLostTimer {

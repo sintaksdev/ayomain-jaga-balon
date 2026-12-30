@@ -30,7 +30,7 @@ export class MoveNetDetector {
     await ready();
     const detector = await createDetector(SupportedModels.MoveNet, {
       modelType: movenet.modelType.SINGLEPOSE_LIGHTNING,
-      enableSmoothing: false,
+      enableSmoothing: true,
       modelUrl: `${import.meta.env.BASE_URL}models/movenet-lightning/model.json`,
     });
     return new MoveNetDetector(detector, onError);

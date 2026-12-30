@@ -93,7 +93,7 @@ export class Menu extends Phaser.Scene {
   }
 
   private choice(key: string, icon: string, select: () => void, accent: string, best?: number): HTMLButtonElement {
-    const button = action(key, select, { handOnly: this.hasCamera });
+    const button = action(key, select);
     button.className = 'menu-choice';
     button.dataset.accent = accent;
     if (this.hasCamera) button.setAttribute('aria-describedby', 'menu-hand-hint');

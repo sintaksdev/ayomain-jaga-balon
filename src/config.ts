@@ -68,8 +68,7 @@ export const HAND_NAV = {
   repeatDelayMs: 380,
   holdRadiusPx: 27,
   releaseRadiusPx: 42,
-  smoothingAlpha: 0.58,
-  reachSmoothingAlpha: 0.2,
+  reachSmoothingAlpha: 0.14,
   reachGain: 1.35,
   minReachWidthRatio: 0.22,
   maxReachWidthRatio: 0.38,
@@ -79,6 +78,15 @@ export const HAND_NAV = {
   shoulderReachScale: 0.95,
   scrollZonePx: 45,
   scrollSpeedPxPerSecond: 420,
+  minConfidence: 0.55,
+  keepConfidence: 0.35,
+  confirmMs: 110,
+  releaseMs: 220,
+  maxSampleAgeMs: 200,
+  cursorDeadZonePx: 7,
+  cursorSmoothingAlpha: 0.35,
+  maxCursorStepPx: 160,
+  reachDeadZonePx: 12,
 } as const;
 
 export const AUDIO = {

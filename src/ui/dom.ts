@@ -18,17 +18,9 @@ interface ActionOptions {
   iconOnly?: boolean;
   pressed?: boolean;
   params?: Params;
-  handOnly?: boolean;
 }
 
-const handSelect = 'hand-select';
-
-export function selectWithHand(target: HTMLElement): void {
-  if (target instanceof HTMLButtonElement) target.dispatchEvent(new Event(handSelect));
-  else target.click();
-}
-
-export function action(key: string, run: () => void, { icon, iconOnly, pressed, params, handOnly }: ActionOptions = {}): HTMLButtonElement {
+export function action(key: string, run: () => void, { icon, iconOnly, pressed, params }: ActionOptions = {}): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.control = key;
@@ -36,12 +28,10 @@ export function action(key: string, run: () => void, { icon, iconOnly, pressed, 
   button.textContent = iconOnly ? icon ?? '' : icon ? `${icon} ${label}` : label;
   if (iconOnly) button.setAttribute('aria-label', label);
   if (pressed !== undefined) button.setAttribute('aria-pressed', String(pressed));
-  const select = () => {
+  button.addEventListener('click', () => {
     run();
     audio.effect('select');
-  };
-  button.addEventListener(handSelect, select);
-  if (!handOnly) button.addEventListener('click', select);
+  });
   return button;
 }
 
