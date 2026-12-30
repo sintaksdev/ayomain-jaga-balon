@@ -58,14 +58,15 @@ describe('localization', () => {
     const spec = readFileSync(new URL('../specifications.md', import.meta.url), 'utf8');
     const strings = [...spec.matchAll(/^\| `([\w.]+)` \| (.+?) \| (.+?) \|$/gm)];
     expect(strings).toHaveLength(59);
+    const additionalKeys = [
+      'permission.inUse', 'play.performanceMode', 'hand.hint', 'menu.classic', 'menu.chooseMode',
+      'menu.chooseDifficulty', 'menu.back', 'menu.switchToMouse', 'play.handLost', 'howto.hands',
+    ];
     for (const [index, locale] of [en, id].entries()) {
       const table = Object.fromEntries(strings.map(([_, key, ...translations]) => [key, translations[index]]));
       expect(locale).toEqual({
         ...table,
-        'permission.inUse': expect.any(String),
-        'play.performanceMode': expect.any(String),
-        'hand.hint': expect.any(String),
-        'calibration.seated': expect.any(String),
+        ...Object.fromEntries(additionalKeys.map((key) => [key, expect.stringMatching(/\S/)])),
       });
     }
   });

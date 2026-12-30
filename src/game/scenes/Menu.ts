@@ -1,24 +1,26 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, PLAY, roundDifficulty } from '../../config';
+import { DIFFICULTIES, PLAY } from '../../config';
 import type { Difficulty, GameMode } from '../../config';
-import { setLocale, t } from '../../i18n';
+import { setLocale } from '../../i18n';
 import { camera } from '../../pose/camera';
 import { bestScore } from '../../storage';
 import { action, audioSettings, copy, group, handHint, illustration, languages, panel } from '../../ui/dom';
 import type { RoundOptions } from './Play';
 
 const modes = [
-  { mode: 'classic', label: 'menu.play', icon: '🎈' },
+  { mode: 'classic', label: 'menu.classic', icon: '🎈' },
   { mode: 'zen', label: 'menu.zen', icon: '☀️' },
   { mode: 'challenge', label: 'menu.challenge', icon: '⏱️' },
 ] as const;
+
+const difficultyIcons: Record<Difficulty, string> = { easy: '★', medium: '★★', hard: '★★★' };
 
 export interface MenuOptions {
   cameraInUse?: boolean;
 }
 
 export class Menu extends Phaser.Scene {
-  private difficulty: Difficulty = PLAY.defaultDifficulty;
+  private selectedMode?: Exclude<GameMode, 'zen'>;
   private refresh!: () => void;
   private hasCamera = false;
   private cameraInUse = false;
@@ -28,39 +30,10 @@ export class Menu extends Phaser.Scene {
   }
 
   create({ cameraInUse = false }: MenuOptions): void {
+    this.selectedMode = undefined;
     this.cameraInUse = cameraInUse;
     this.hasCamera = camera.active;
-    this.refresh = panel(this, 'menu', (node) => {
-      const tiers = group(...(Object.keys(DIFFICULTIES) as Difficulty[]).map((difficulty) =>
-        action(`difficulty.${difficulty}`, () => {
-          this.difficulty = difficulty;
-          this.refresh();
-        }, { pressed: difficulty === this.difficulty })));
-      const choices = document.createElement('div');
-      choices.className = 'modes';
-      for (const { mode, label, icon } of modes) {
-        const item = document.createElement('div');
-        item.append(action(label, () => this.play(mode), { icon }),
-          copy('p', 'menu.best', { n: bestScore(mode, this.difficulty) }));
-        choices.append(item);
-      }
-      node.append(illustration(), copy('h1', 'game.title'), copy('p', 'game.tagline'));
-      if (this.hasCamera) node.append(handHint());
-      else if (this.cameraInUse) node.append(copy('p', 'permission.inUse'));
-      const input = this.hasCamera
-        ? action('permission.skip', () => camera.stop(), { icon: '👋' })
-        : action('permission.allow', () => this.scene.start('Permission'), { icon: '📷' });
-      const tools = group(input, languages(setLocale));
-      tools.classList.add('menu-tools');
-      const details = group(audioSettings(() => this.refresh()),
-        this.details('how-to', 'menu.howTo', ['howto.line1', 'howto.line2', 'howto.line3', 'howto.line4']),
-        this.details('parents', 'menu.parents', ['parents.privacy', 'parents.tip']),
-      );
-      details.classList.add('menu-details');
-      node.append(tiers, choices, tools, details);
-      tiers.setAttribute('aria-label', t(`difficulty.${this.difficulty}`));
-      tiers.setAttribute('role', 'group');
-    });
+    this.refresh = panel(this, 'menu', (node) => this.render(node));
   }
 
   update(): void {
@@ -69,10 +42,78 @@ export class Menu extends Phaser.Scene {
     this.refresh();
   }
 
-  private play(mode: GameMode): void {
-    const options: RoundOptions = { mode, difficulty: roundDifficulty(mode, this.difficulty) };
-    if (camera.active) this.scene.start('Calibration', options);
-    else this.scene.start('Play', { ...options, input: 'demo', cameraInUse: this.cameraInUse });
+  private render(node: HTMLElement): void {
+    const mode = this.selectedMode;
+    node.dataset.step = mode ? 'difficulty' : 'mode';
+    node.append(illustration(), copy('h1', 'game.title'));
+    if (mode) node.append(copy('p', mode === 'classic' ? 'menu.classic' : 'menu.challenge'));
+    const heading = copy('h2', mode ? 'menu.chooseDifficulty' : 'menu.chooseMode');
+    heading.id = 'menu-step';
+    heading.setAttribute('aria-live', 'polite');
+    node.append(heading);
+    if (this.hasCamera) {
+      const hint = handHint();
+      hint.id = 'menu-hand-hint';
+      node.append(hint);
+    } else if (this.cameraInUse) node.append(copy('p', 'permission.inUse'));
+
+    const choices = document.createElement('div');
+    choices.className = 'menu-choices';
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-labelledby', heading.id);
+    if (mode) {
+      for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[]) {
+        choices.append(this.choice(`difficulty.${difficulty}`, difficultyIcons[difficulty],
+          () => this.play({ mode, difficulty }), bestScore(mode, difficulty)));
+      }
+      node.append(choices, group(action('menu.back', () => this.showStep(), { icon: '←' })));
+    } else {
+      for (const { mode: next, label, icon } of modes) {
+        choices.append(this.choice(label, icon, () => {
+          if (next === 'zen') this.play({ mode: next, difficulty: PLAY.defaultDifficulty });
+          else this.showStep(next);
+        }, next === 'zen' ? bestScore(next, 'easy') : undefined));
+      }
+      node.append(choices, this.tools());
+    }
+  }
+
+  private choice(key: string, icon: string, select: () => void, best?: number): HTMLButtonElement {
+    const button = action(key, select, { handOnly: this.hasCamera });
+    button.className = 'menu-choice';
+    if (this.hasCamera) button.setAttribute('aria-describedby', 'menu-hand-hint');
+    const symbol = document.createElement('span');
+    symbol.className = 'menu-icon';
+    symbol.textContent = icon;
+    symbol.setAttribute('aria-hidden', 'true');
+    button.prepend(symbol);
+    if (best !== undefined) button.append(copy('span', 'menu.best', { n: best }));
+    return button;
+  }
+
+  private showStep(mode?: Exclude<GameMode, 'zen'>): void {
+    this.selectedMode = mode;
+    this.refresh();
+    document.querySelector<HTMLElement>('[data-scene="menu"]')?.scrollTo(0, 0);
+  }
+
+  private play(options: RoundOptions): void {
+    this.scene.start('Play', { ...options, input: camera.active ? 'camera' : 'demo', cameraInUse: this.cameraInUse });
+  }
+
+  private tools(): HTMLElement {
+    const input = this.hasCamera
+      ? action('menu.switchToMouse', () => camera.stop(), { icon: '👋' })
+      : action('permission.allow', () => this.scene.start('Permission'), { icon: '📷' });
+    const language = document.createElement('details');
+    language.id = 'menu-language';
+    language.append(copy('summary', 'settings.language'), languages(setLocale));
+    const tools = group(input, language, audioSettings(() => this.refresh()),
+      this.details('how-to', 'menu.howTo', ['howto.line1', 'howto.hands', 'howto.line3', 'howto.line4']),
+      this.details('parents', 'menu.parents', ['parents.privacy', 'parents.tip']),
+    );
+    tools.classList.add('menu-tools');
+    return tools;
   }
 
   private details(id: string, label: string, contents: string[]): HTMLDetailsElement {

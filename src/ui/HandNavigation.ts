@@ -1,4 +1,4 @@
-import { HAND_NAV } from '../config';
+import { HAND_NAV, POSE } from '../config';
 import { mappedPose } from '../pose/bumpers';
 import { camera } from '../pose/camera';
 import type { PoseSample } from '../pose/detector';
@@ -6,8 +6,7 @@ import { HandDwell, handPosition, reachArea } from '../pose/handDwell';
 import type { HandCandidate, ReachArea, Wrist } from '../pose/handDwell';
 import type { CoverFit, Point, Size } from '../pose/mapping';
 import { lerp } from '../pose/smoothing';
-
-const wrists = ['left_wrist', 'right_wrist'] as const;
+import { selectWithHand } from './dom';
 
 export class HandNavigation {
   private readonly cursor = document.querySelector<HTMLElement>('#hand-cursor')!;
@@ -22,7 +21,7 @@ export class HandNavigation {
     const layer = document.querySelector<HTMLElement>('#ui > section:last-of-type');
     const { sample, fit } = camera;
     if (document.hidden || !layer || layer.dataset.scene === 'permission' || !fit || !sample
-        || time - sample.capturedAt > HAND_NAV.sampleMaxAgeMs || size.width <= 0 || size.height <= 0) {
+        || size.width <= 0 || size.height <= 0) {
       this.clear();
       return;
     }
@@ -45,7 +44,7 @@ export class HandNavigation {
         halfWidth: smooth(previous.halfWidth, next.halfWidth),
         halfHeight: smooth(previous.halfHeight, next.halfHeight),
       } : next;
-      for (const wrist of wrists) {
+      for (const wrist of POSE.wrists) {
         const point = mapped.get(wrist);
         if (!point) {
           this.positions.delete(wrist);
@@ -88,7 +87,7 @@ export class HandNavigation {
     this.cursor.style.translate = `${hand.x}px ${hand.y}px`;
     this.cursor.style.setProperty('--hand-progress', `${progress}turn`);
     this.highlight(progress > 0 ? hand.target : undefined);
-    if (trigger) trigger.click();
+    if (trigger) selectWithHand(trigger);
     if (!hand.target && layer.scrollHeight > layer.clientHeight) {
       const bounds = layer.getBoundingClientRect();
       const direction = hand.y < bounds.top + HAND_NAV.scrollZonePx ? -1

@@ -1,11 +1,11 @@
 export const POSE = {
   confidence: 0.3,
-  keypoints: ['nose', 'left_wrist', 'right_wrist', 'left_knee', 'right_knee'],
+  wrists: ['left_wrist', 'right_wrist'],
   smoothingAlpha: 0.5,
   maxBumperSpeed: 600,
-  calibrationMs: 2000,
+  sampleMaxAgeMs: 380,
   lostPlayerMs: 3000,
-  minVisibleBumpers: 2,
+  minVisibleHands: 1,
   minFps: 15,
   lowFpsMs: 5000,
   reducedFrameInterval: 2,
@@ -14,7 +14,7 @@ export const POSE = {
 export const BUMPERS = {
   fallbackTorsoRatio: 0.25,
   minRadius: 28,
-  radiusFactors: { nose: 0.45, left_wrist: 0.4, right_wrist: 0.4, left_knee: 0.35, right_knee: 0.35 },
+  wristRadiusFactor: 0.4,
   maxCollisionStep: 14,
 } as const;
 
@@ -59,6 +59,7 @@ export const PLAY = {
   hitAnimationMs: 300,
   challengeMs: 60_000,
   countdownStepMs: 1000,
+  countdownKeys: ['countdown.three', 'countdown.two', 'countdown.one', 'countdown.go'],
 } as const;
 
 export const HAND_NAV = {
@@ -67,7 +68,6 @@ export const HAND_NAV = {
   repeatDelayMs: 380,
   holdRadiusPx: 27,
   releaseRadiusPx: 42,
-  sampleMaxAgeMs: 380,
   smoothingAlpha: 0.58,
   reachSmoothingAlpha: 0.2,
   reachGain: 1.35,

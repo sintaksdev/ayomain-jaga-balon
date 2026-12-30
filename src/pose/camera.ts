@@ -1,4 +1,4 @@
-import { DISPLAY } from '../config';
+import { DISPLAY, POSE } from '../config';
 import type { MoveNetDetector } from './detector';
 import { coverFit } from './mapping';
 import type { CoverFit, Size } from './mapping';
@@ -17,7 +17,8 @@ class Camera {
   }
 
   get sample() {
-    return this.detector?.latestSample;
+    const sample = this.detector?.latestSample;
+    return sample && performance.now() - sample.capturedAt <= POSE.sampleMaxAgeMs ? sample : undefined;
   }
 
   get fit(): CoverFit | undefined {

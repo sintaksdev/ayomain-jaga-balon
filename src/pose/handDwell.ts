@@ -1,8 +1,8 @@
-import { HAND_NAV } from '../config';
+import { HAND_NAV, POSE } from '../config';
 import type { Point, Size } from './mapping';
 import { clamp } from './smoothing';
 
-export type Wrist = 'left_wrist' | 'right_wrist';
+export type Wrist = (typeof POSE.wrists)[number];
 
 export interface HandCandidate<T> extends Point {
   wrist: Wrist;

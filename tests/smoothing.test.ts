@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers, torsoLength, visibleBumpers } from '../src/pose/bumpers';
+import { bumperRadius, mappedPose, PlayerLostTimer, PoseBumpers, torsoLength, visibleHands } from '../src/pose/bumpers';
 import { coverFit } from '../src/pose/mapping';
 import { smoothPoint } from '../src/pose/smoothing';
 
@@ -37,57 +37,61 @@ describe('bumper mapping and scale', () => {
       ['left_hip', { x: -16, y: 100 }], ['right_hip', { x: 16, y: 100 }],
     ]);
     expect(torsoLength(body, 800)).toBe(100);
-    expect(bumperRadius('nose', 100, 1)).toBe(45);
-    expect(bumperRadius('left_wrist', 100, 1.3)).toBe(52);
-    expect(bumperRadius('right_knee', 100, 0.9)).toBe(31.5);
-    expect(bumperRadius('right_knee', 20, 0.9)).toBe(28);
+    expect(bumperRadius(100, 1)).toBe(40);
+    expect(bumperRadius(100, 1.3)).toBe(52);
+    expect(bumperRadius(100, 0.9)).toBe(36);
+    expect(bumperRadius(20, 0.9)).toBe(28);
     body.delete('left_hip');
     expect(torsoLength(body, 800)).toBe(200);
   });
 
   it('interpolates between pose samples and removes occluded landmarks', () => {
     const tracker = new PoseBumpers();
-    tracker.update(new Map([['nose', { x: 0, y: 10 }]]), 400, 1, 0, 5);
-    tracker.update(new Map([['nose', { x: 40, y: 10 }]]), 400, 1, 100, 105);
-    expect(tracker.at(155)).toEqual([{ name: 'nose', x: 10, y: 10, vx: 200, vy: 0, radius: 45 }]);
+    tracker.update(new Map([['left_wrist', { x: 0, y: 10 }]]), 400, 1, 0, 5);
+    tracker.update(new Map([['left_wrist', { x: 40, y: 10 }]]), 400, 1, 100, 105);
+    expect(tracker.at(155)).toEqual([{ name: 'left_wrist', x: 10, y: 10, vx: 200, vy: 0, radius: 40 }]);
     expect(tracker.at(220)[0].x).toBe(20);
     tracker.update(new Map(), 400, 1, 200, 220);
     expect(tracker.at(221)).toEqual([]);
-    tracker.update(new Map([['nose', { x: 80, y: 10 }]]), 400, 1, 300, 310);
+    tracker.update(new Map([['left_wrist', { x: 80, y: 10 }]]), 400, 1, 300, 310);
     expect(tracker.at(311)[0]).toMatchObject({ x: 80, vx: 0 });
   });
 
-  it('requires two of the five landmarks and resets the continuous lost-player timer on recovery', () => {
+  it('requires one hand and resets the continuous lost-player timer when either hand returns', () => {
     const pts = [
       { name: 'left_wrist', score: 0.3, x: 20, y: 35 },
       { name: 'nose', score: 0.4, x: 10, y: 10 },
-      { name: 'left_knee', score: 0.2, x: 40, y: 50 },
+      { name: 'left_knee', score: 0.9, x: 40, y: 50 },
       { name: 'left_shoulder', score: 0.9, x: 25, y: 45 },
     ];
-    expect(visibleBumpers(pts)).toEqual(new Set(['nose', 'left_wrist']));
+    expect(visibleHands(pts)).toEqual(['left_wrist']);
+    expect(visibleHands(pts.slice(1))).toEqual([]);
     const lost = new PlayerLostTimer();
-    expect(lost.update(1, 2999)).toBe(false);
-    expect(lost.update(2, 1)).toBe(false);
+    expect(lost.update(0, 2999)).toBe(false);
+    expect(lost.update(1, 6000)).toBe(false);
     expect(lost.update(0, 2999)).toBe(false);
     expect(lost.update(0, 1)).toBe(true);
     lost.reset();
     expect(lost.update(0, 1)).toBe(false);
   });
 
-  it('keeps seated head and wrist bumpers active and uses the torso fallback with no visible hips', () => {
+  it('creates only two wrist bumpers and uses the seated torso fallback with no visible hips', () => {
     const size = { width: 800, height: 600 };
     const points = [
       { name: 'nose', score: 0.9, x: 370, y: 190 },
+      { name: 'left_wrist', score: 0.9, x: 280, y: 260 },
       { name: 'right_wrist', score: 0.9, x: 470, y: 270 },
       { name: 'left_shoulder', score: 0.8, x: 270, y: 270 },
       { name: 'right_shoulder', score: 0.8, x: 470, y: 280 },
-      { name: 'right_knee', score: 0.1, x: 500, y: 590 },
+      { name: 'right_knee', score: 0.9, x: 500, y: 590 },
     ];
     const tracker = new PoseBumpers();
     tracker.update(mappedPose(points, coverFit(size, size)), size.height, 1, 0, 0);
     expect(tracker.at(20).map(({ name, radius }) => [name, radius])).toEqual([
-      ['nose', 67.5], ['right_wrist', 60],
+      ['left_wrist', 60], ['right_wrist', 60],
     ]);
-    expect(new PlayerLostTimer().update(visibleBumpers(points).size, 5000)).toBe(false);
+    tracker.update(mappedPose(points.filter(({ name }) => name !== 'left_wrist'), coverFit(size, size)),
+      size.height, 1, 80, 80);
+    expect(tracker.at(80).map(({ name }) => name)).toEqual(['right_wrist']);
   });
 });

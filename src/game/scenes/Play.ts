@@ -13,6 +13,7 @@ import { onLocale } from '../../ui/dom';
 import { Hud } from '../../ui/Hud';
 import { audio } from '../Audio';
 import { Balloon, collisionSubsteps, positionBody } from '../Balloon';
+import { countdownKey } from '../countdown';
 import { scoreHit, scoreMiss, startingScore } from '../Scoring';
 import type { RoundScore } from '../Scoring';
 import { Spawner } from '../Spawner';
@@ -58,6 +59,7 @@ export class Play extends Phaser.Scene {
   private readonly labels: HitLabel[] = [];
   private elapsedMs = 0;
   private challengeMs = 0;
+  private countdownMs = 0;
   private suspended = false;
   private ending = false;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -72,15 +74,16 @@ export class Play extends Phaser.Scene {
     this.cameraInUse = cameraInUse;
     this.setInput(input === 'camera' && camera.active ? 'camera' : 'demo');
     this.suspended = this.ending = false;
-    this.elapsedMs = this.challengeMs = 0;
+    this.elapsedMs = this.challengeMs = this.countdownMs = 0;
     this.spawner = new Spawner(this.difficulty);
     this.score = startingScore(mode, this.difficulty);
     this.graphics = this.add.graphics();
     this.hud = new Hud(this, () => this.requestPause('manual'));
+    this.hud.setCountdown(countdownKey(0));
     this.updateHud();
     this.setBounds(this.scale.gameSize);
     this.physics.world.setBoundsCollision(true, true, true, false);
-    for (const name of POSE.keypoints) {
+    for (const name of POSE.wrists) {
       const body = this.physics.add.body(0, 0);
       body.moves = false;
       body.setAllowGravity(false).setImmovable(true);
@@ -123,11 +126,18 @@ export class Play extends Phaser.Scene {
     if (this.mode === 'camera' && !camera.active) this.setInput('demo');
     let frameMs = Math.min(delta, PLAY.maxFrameMs);
     const bumpers = this.mode === 'camera' ? this.trackCamera() : this.demoBumpers(frameMs / 1000);
+    if (countdownKey(this.countdownMs)) {
+      this.countdownMs += frameMs;
+      this.hud.setCountdown(countdownKey(this.countdownMs));
+      this.renderRound(bumpers);
+      this.updateHud();
+      return;
+    }
     if (this.mode === 'camera' && this.lostTimer.update(bumpers.length, delta)) {
       this.requestPause('lost');
       return;
     }
-    if (this.mode === 'camera' && bumpers.length < POSE.minVisibleBumpers) {
+    if (this.mode === 'camera' && bumpers.length < POSE.minVisibleHands) {
       this.previousBumpers.clear();
       this.renderRound(bumpers);
       this.updateHud();
@@ -200,6 +210,11 @@ export class Play extends Phaser.Scene {
       this.poseFit = fit;
       this.poseSample = undefined;
     }
+    if (!sample) {
+      this.pose.reset();
+      this.poseSample = undefined;
+      return [];
+    }
     if (sample && fit && sample !== this.poseSample) {
       this.poseSample = sample;
       this.pose.update(mappedPose(sample.keypoints, fit), this.scale.height, DIFFICULTIES[this.difficulty].bumperScale,
@@ -265,7 +280,7 @@ export class Play extends Phaser.Scene {
     return [{
       ...this.pointer,
       name,
-      radius: bumperRadius(name, 0, DIFFICULTIES[this.difficulty].bumperScale),
+      radius: bumperRadius(0, DIFFICULTIES[this.difficulty].bumperScale),
       vx: clamp((this.pointer.x - from.x) / seconds, -limit, limit),
       vy: clamp((this.pointer.y - from.y) / seconds, -limit, limit),
     }];

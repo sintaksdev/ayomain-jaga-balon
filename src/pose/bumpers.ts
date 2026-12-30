@@ -4,7 +4,7 @@ import type { CoverFit, Point } from './mapping';
 import { clamp, lerp, smoothPoint } from './smoothing';
 import type { MotionPoint } from './smoothing';
 
-export type BumperName = (typeof POSE.keypoints)[number];
+export type BumperName = (typeof POSE.wrists)[number];
 
 export interface Bumper extends MotionPoint {
   name: BumperName;
@@ -16,19 +16,15 @@ export interface PosePoint extends Point {
   score?: number;
 }
 
-export function visibleBumpers(points: readonly PosePoint[]): ReadonlySet<BumperName> {
-  const names = new Set<BumperName>();
-  for (const name of POSE.keypoints) {
-    if (points.some((point) => point.name === name && (point.score ?? 0) >= POSE.confidence)) names.add(name);
-  }
-  return names;
+export function visibleHands(points: readonly PosePoint[]): readonly BumperName[] {
+  return POSE.wrists.filter((name) => points.some((point) => point.name === name && (point.score ?? 0) >= POSE.confidence));
 }
 
 export class PlayerLostTimer {
   private missingMs = 0;
 
   update(visible: number, elapsedMs: number): boolean {
-    this.missingMs = visible < POSE.minVisibleBumpers ? this.missingMs + elapsedMs : 0;
+    this.missingMs = visible < POSE.minVisibleHands ? this.missingMs + elapsedMs : 0;
     return this.missingMs >= POSE.lostPlayerMs;
   }
 
@@ -42,8 +38,8 @@ interface BumperMotion {
   target: Bumper;
 }
 
-export function bumperRadius(name: BumperName, torsoLength: number, scale: number): number {
-  const baseRadius = Math.max(BUMPERS.minRadius, torsoLength * BUMPERS.radiusFactors[name]);
+export function bumperRadius(torsoLength: number, scale: number): number {
+  const baseRadius = Math.max(BUMPERS.minRadius, torsoLength * BUMPERS.wristRadiusFactor);
   return Math.max(BUMPERS.minRadius, baseRadius * scale);
 }
 
@@ -80,7 +76,7 @@ export class PoseBumpers {
   update(points: ReadonlyMap<string, Point>, canvasHeight: number, scale: number, captureMs: number, now: number): void {
     const torso = torsoLength(points, canvasHeight);
     const interval = this.capturedAt === undefined ? 0 : captureMs - this.capturedAt;
-    for (const name of POSE.keypoints) {
+    for (const name of POSE.wrists) {
       const raw = points.get(name);
       if (!raw) {
         this.motions.delete(name);
@@ -90,7 +86,7 @@ export class PoseBumpers {
       const target: Bumper = {
         ...smoothPoint(raw, old?.target, interval / 1000),
         name,
-        radius: bumperRadius(name, torso, scale),
+        radius: bumperRadius(torso, scale),
       };
       this.motions.set(name, { from: old ? this.interpolate(old, now) : target, target });
     }

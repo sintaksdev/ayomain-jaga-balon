@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
-import { PLAY, POSE } from '../../config';
+import { POSE } from '../../config';
 import { setLocale } from '../../i18n';
-import { visibleBumpers } from '../../pose/bumpers';
+import { visibleHands } from '../../pose/bumpers';
 import { camera } from '../../pose/camera';
 import { action, audioSettings, copy, group, handHint, languages, panel } from '../../ui/dom';
+import { countdownKey } from '../countdown';
+import type { CountdownKey } from '../countdown';
 
 export type PauseReason = 'manual' | 'hidden' | 'lost';
 
@@ -14,13 +16,11 @@ export interface PauseOptions {
   quit: () => void;
 }
 
-const countdown = ['countdown.three', 'countdown.two', 'countdown.one', 'countdown.go'] as const;
-
 export class Pause extends Phaser.Scene {
   private options!: PauseOptions;
   private refresh!: () => void;
   private countdownMs = 0;
-  private step = -1;
+  private step?: CountdownKey;
   private leaving = false;
   private lost = false;
 
@@ -33,9 +33,9 @@ export class Pause extends Phaser.Scene {
     this.lost = options.reason === 'lost';
     this.leaving = false;
     this.countdownMs = 0;
-    this.step = -1;
+    this.step = undefined;
     this.refresh = panel(this, 'pause', (node) => {
-      const message = this.step === -1 ? this.lost ? 'play.playerLost' : 'play.paused' : countdown[this.step];
+      const message = this.step ?? (this.lost ? 'play.handLost' : 'play.paused');
       const heading = copy('h1', message);
       heading.setAttribute('aria-live', 'polite');
       const controls = group(action('play.quit', this.quit, { icon: '🏠' }));
@@ -53,23 +53,23 @@ export class Pause extends Phaser.Scene {
     if (!this.lost || this.leaving || document.hidden) return;
     if (!camera.active) {
       this.lost = false;
-      this.setStep(-1);
+      this.step = undefined;
       this.refresh();
       return;
     }
-    const visible = visibleBumpers(camera.sample?.keypoints ?? []).size;
-    if (visible < POSE.minVisibleBumpers) {
+    const visible = visibleHands(camera.sample?.keypoints ?? []);
+    if (visible.length < POSE.minVisibleHands) {
       this.countdownMs = 0;
-      this.setStep(-1);
+      this.setStep();
       return;
     }
     this.countdownMs += delta;
-    const step = Math.floor(this.countdownMs / PLAY.countdownStepMs);
-    if (step >= countdown.length) this.resume();
+    const step = countdownKey(this.countdownMs);
+    if (!step) this.resume();
     else this.setStep(step);
   }
 
-  private setStep(step: number): void {
+  private setStep(step?: CountdownKey): void {
     if (this.step === step) return;
     this.step = step;
     this.refresh();
@@ -77,7 +77,7 @@ export class Pause extends Phaser.Scene {
 
   private onVisibility = (): void => {
     this.countdownMs = 0;
-    this.setStep(-1);
+    this.setStep();
   };
 
   private usePointer = (): void => {

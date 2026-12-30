@@ -5,7 +5,6 @@ import { Boot } from './game/scenes/Boot';
 import { Language } from './game/scenes/Language';
 import { Menu } from './game/scenes/Menu';
 import { Permission } from './game/scenes/Permission';
-import { Calibration } from './game/scenes/Calibration';
 import { Play } from './game/scenes/Play';
 import { Pause } from './game/scenes/Pause';
 import { GameOver } from './game/scenes/GameOver';
@@ -17,5 +16,5 @@ export const game = new Phaser.Game({
   transparent: true,
   scale: { mode: Phaser.Scale.RESIZE },
   physics: { default: 'arcade', arcade: { customUpdate: true, fixedStep: false, useTree: false } },
-  scene: [Boot, Language, Menu, Permission, Calibration, Play, Pause, GameOver],
+  scene: [Boot, Language, Menu, Permission, Play, Pause, GameOver],
 });

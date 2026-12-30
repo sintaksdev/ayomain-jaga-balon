@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { CountdownKey } from '../game/countdown';
 import { comboMultiplier } from '../game/Scoring';
 import type { RoundScore } from '../game/Scoring';
 import { formatNumber, t } from '../i18n';
@@ -21,6 +22,8 @@ export class Hud {
   private readonly time = document.createElement('span');
   private readonly demo = document.createElement('p');
   private readonly notice = document.createElement('p');
+  private readonly countdown = document.createElement('p');
+  private countdownMessage?: CountdownKey;
   private current?: HudData;
 
   constructor(scene: Phaser.Scene, onPause: () => void) {
@@ -32,7 +35,10 @@ export class Hud {
     const banners = document.createElement('div');
     banners.className = 'hud-banners';
     banners.append(this.demo, this.notice);
-    this.root.append(stats, this.pause, banners);
+    this.countdown.className = 'round-countdown';
+    this.countdown.setAttribute('role', 'status');
+    this.countdown.hidden = true;
+    this.root.append(stats, this.pause, banners, this.countdown);
     onLocale(scene, () => this.render());
   }
 
@@ -49,7 +55,19 @@ export class Hud {
     this.root.inert = paused;
   }
 
+  setCountdown(message?: CountdownKey): void {
+    if (message === this.countdownMessage) return;
+    this.countdownMessage = message;
+    this.renderCountdown();
+  }
+
+  private renderCountdown(): void {
+    this.countdown.hidden = this.countdownMessage === undefined;
+    this.countdown.textContent = this.countdownMessage ? t(this.countdownMessage) : '';
+  }
+
   private render(): void {
+    this.renderCountdown();
     if (!this.current) return;
     const { score, remainingSeconds, demo, cameraInUse, performanceMode } = this.current;
     this.pause.setAttribute('aria-label', t('play.paused'));
