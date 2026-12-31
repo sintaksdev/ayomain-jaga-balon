@@ -35,5 +35,12 @@
     "tensorflowjs",
     "kids",
     "browser-game"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sintaksdev/ayomain-jaga-balon.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sintaksdev/ayomain-jaga-balon/issues"
+  }
 }
