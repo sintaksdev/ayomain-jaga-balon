@@ -88,6 +88,7 @@ export const HAND_NAV = {
   confirmMs: 110,
   releaseMs: 220,
   maxSampleAgeMs: 200,
+  preferredWrist: 'right_wrist',
   cursorDeadZonePx: 7,
   cursorSmoothingAlpha: 0.35,
   maxCursorStepPx: 160,

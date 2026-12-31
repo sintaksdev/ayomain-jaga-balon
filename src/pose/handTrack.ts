@@ -85,7 +85,7 @@ export class HandLock {
   pick(hands: readonly TrackedHand[]): TrackedHand | undefined {
     const current = hands.find((hand) => hand.wrist === this.locked);
     if (current) return current;
-    const next = hands[0];
+    const next = hands.find((hand) => hand.wrist === HAND_NAV.preferredWrist) ?? hands[0];
     this.locked = next?.wrist;
     return next;
   }

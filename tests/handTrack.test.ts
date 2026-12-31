@@ -52,11 +52,29 @@ describe('hand lock', () => {
   const left: TrackedHand = { wrist: 'left_wrist', x: 0, y: 0 };
   const right: TrackedHand = { wrist: 'right_wrist', x: 1, y: 1 };
 
-  it('keeps the first hand instead of hopping to whichever is reported first', () => {
+  it('prefers the right hand when both are visible', () => {
+    const lock = new HandLock();
+    expect(lock.pick([left, right])).toBe(right);
+    expect(lock.wrist).toBe('right_wrist');
+  });
+
+  it('falls back to the left hand when the right is not visible', () => {
+    const lock = new HandLock();
+    expect(lock.pick([left])).toBe(left);
+  });
+
+  it('keeps the locked hand instead of hopping between hands', () => {
     const lock = new HandLock();
     expect(lock.pick([left])).toBe(left);
     expect(lock.pick([right, left])).toBe(left);
     expect(lock.pick([left, right])).toBe(left);
+  });
+
+  it('re-acquires the right hand once the left hand disappears', () => {
+    const lock = new HandLock();
+    lock.pick([left]);
+    expect(lock.pick([left, right])).toBe(left);
+    expect(lock.pick([right])).toBe(right);
   });
 
   it('hands over only when the locked hand disappears', () => {
