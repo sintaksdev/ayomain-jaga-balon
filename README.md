@@ -1,5 +1,10 @@
 # Balloon Keep-Up! / Jaga Balon!
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Play](https://img.shields.io/badge/play-play.sintaks.dev-%232563EB)](https://play.sintaks.dev/)
+
+**Play now: [play.sintaks.dev](https://play.sintaks.dev/)** — free, no download, no account.
+
 Keep the falling balloons in the air with your hands. Pose detection runs on this device with WebGL; no camera frames are sent anywhere. You can also play using a mouse or touchscreen.
 
 ## Run locally
@@ -69,3 +74,31 @@ Environment overrides: `S3_ENDPOINT`, `S3_REGION`, `S3_PROFILE`, `S3_BUCKET`, `S
 ## Model
 
 The [Google MoveNet MultiPose Lightning TF.js model](https://www.kaggle.com/models/google/movenet/tfJs/multipose-lightning/1) (Apache 2.0) is vendored unmodified in `public/models/movenet-multipose/` with its license. The model graph and all weight shards are fetched from the same static site as the app. MultiPose is used so the game can lock onto a single player when several people are in frame.
+
+## License
+
+Copyright (c) 2025 **Rendi Eka Putra Suherman**. Released under the
+[MIT License](LICENSE).
+
+You are free to fork, modify, and redistribute this project — including
+commercially — as long as the copyright notice and license text are retained
+in copies or substantial portions of the software. Please keep the credit to
+**Rendi Eka Putra Suherman** as the original creator visible in your fork
+(e.g. in your README or about screen).
+
+## Credits
+
+- Created and maintained by [Rendi Eka Putra Suherman](https://sintaks.dev).
+- Built with [Phaser 3](https://phaser.io/) (MIT),
+  [TensorFlow.js](https://www.tensorflow.org/js) (Apache 2.0), and the
+  [MoveNet MultiPose Lightning](https://www.kaggle.com/models/google/movenet/tfJs/multipose-lightning/1)
+  pose model by Google (Apache 2.0, vendored unmodified in
+  `public/models/movenet-multipose/`).
+- Illustrations, music, and sound effects are original assets created for
+  this project and are covered by the same MIT license.
+- Font: [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans)
+  (SIL Open Font License), self-hosted via `@fontsource`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).

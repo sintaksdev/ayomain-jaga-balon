@@ -1,7 +1,6 @@
 {
   "name": "balloon-keep-up",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,5 +21,19 @@
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
-  }
+  },
+  "description": "Kid-friendly webcam pose-detection browser game: keep the balloons in the air with your hands. MoveNet MultiPose + Phaser 3, fully self-hosted.",
+  "author": "Rendi Eka Putra Suherman",
+  "license": "MIT",
+  "homepage": "https://play.sintaks.dev/",
+  "keywords": [
+    "game",
+    "pose-detection",
+    "movenet",
+    "phaser",
+    "webcam",
+    "tensorflowjs",
+    "kids",
+    "browser-game"
+  ]
 }
