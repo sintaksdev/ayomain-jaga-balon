@@ -99,6 +99,16 @@ in copies or substantial portions of the software. Please keep the credit to
 - Font: [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans)
   (SIL Open Font License), self-hosted via `@fontsource`.
 
+## Support this project
+
+Balloon Keep-Up! is free and open source. If it made you smile, you can
+support its creator:
+
+- [GitHub Sponsors](https://github.com/sponsors/sintaksdev) — recurring or one-time, no platform fee
+- [Ko-fi](https://ko-fi.com/rendieka) — one-time or monthly support
+- [Trakteer](https://trakteer.id/rendi_eka4) — dukungan dalam Rupiah
+- [Saweria](https://saweria.co/rendies) — dukungan dalam Rupiah
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
