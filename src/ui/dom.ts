@@ -94,6 +94,66 @@ export function onLocale(scene: Phaser.Scene, refresh: () => void): void {
   scene.events.once('shutdown', () => localeEvents.removeEventListener('change', refresh));
 }
 
+function externalLink(key: string, href: string): HTMLAnchorElement {
+  const link = document.createElement('a');
+  link.className = 'about-link';
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = t(key);
+  return link;
+}
+
+export function openAbout(scene: Phaser.Scene, trigger?: HTMLElement): void {
+  if (document.querySelector('[data-scene="about"]')) return;
+  const layer = document.createElement('section');
+  layer.dataset.scene = 'about';
+  layer.className = 'panel-layer about-layer';
+  layer.setAttribute('role', 'dialog');
+  layer.setAttribute('aria-modal', 'true');
+  layer.setAttribute('aria-labelledby', 'about-title');
+  const card = document.createElement('div');
+  card.className = 'panel about-panel';
+  layer.append(card);
+
+  const close = () => {
+    localeEvents.removeEventListener('change', render);
+    window.removeEventListener('keydown', onKey);
+    layer.remove();
+    trigger?.focus();
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') close();
+  };
+  const render = () => {
+    card.replaceChildren();
+    const title = copy('h2', 'about.title');
+    title.id = 'about-title';
+    const links = document.createElement('div');
+    links.className = 'about-links';
+    links.append(
+      externalLink('about.website', 'https://sintaks.dev/'),
+      externalLink('about.repo', 'https://github.com/sintaksdev/ayomain-jaga-balon'),
+    );
+    const closeBtn = action('about.close', close);
+    card.append(title, copy('p', 'about.creator'), links, group(closeBtn));
+    closeBtn.focus();
+  };
+
+  layer.addEventListener('click', (event) => {
+    if (event.target === layer) close();
+  });
+  window.addEventListener('keydown', onKey);
+  localeEvents.addEventListener('change', render);
+  scene.events.once('shutdown', () => {
+    localeEvents.removeEventListener('change', render);
+    window.removeEventListener('keydown', onKey);
+    layer.remove();
+  });
+  document.querySelector('#ui')!.append(layer);
+  render();
+}
+
 export function panel(scene: Phaser.Scene, kind: string, render: (node: HTMLElement) => void): () => void {
   const layer = uiRegion(scene, kind, 'panel-layer');
   const card = document.createElement('div');

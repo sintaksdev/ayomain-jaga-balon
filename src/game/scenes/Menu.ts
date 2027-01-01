@@ -4,7 +4,7 @@ import type { Difficulty, GameMode } from '../../config';
 import { setLocale } from '../../i18n';
 import { camera } from '../../pose/camera';
 import { bestScore } from '../../storage';
-import { action, audioSettings, copy, group, handHint, illustration, languages, panel } from '../../ui/dom';
+import { action, audioSettings, copy, group, handHint, illustration, languages, openAbout, panel } from '../../ui/dom';
 import type { RoundOptions } from './Play';
 
 const modes = [
@@ -127,9 +127,11 @@ export class Menu extends Phaser.Scene {
     const language = document.createElement('details');
     language.id = 'menu-language';
     language.append(copy('summary', 'settings.language'), languages(setLocale));
+    const about = action('menu.about', () => openAbout(this, about), { icon: 'ℹ️' });
     const tools = group(input, language, audioSettings(() => this.refresh()),
       this.details('how-to', 'menu.howTo', ['howto.line1', 'howto.hands', 'howto.line3', 'howto.line4']),
       this.details('parents', 'menu.parents', ['parents.privacy', 'parents.tip']),
+      about,
     );
     tools.classList.add('menu-tools');
     return tools;

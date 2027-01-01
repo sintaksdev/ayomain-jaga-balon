@@ -61,6 +61,7 @@ describe('localization', () => {
     const additionalKeys = [
       'permission.inUse', 'play.performanceMode', 'hand.hint', 'menu.classic', 'menu.chooseMode',
       'menu.chooseDifficulty', 'menu.back', 'menu.switchToMouse', 'play.handLost', 'howto.hands',
+      'menu.about', 'about.title', 'about.creator', 'about.website', 'about.repo', 'about.close',
     ];
     for (const [index, locale] of [en, id].entries()) {
       const table = Object.fromEntries(strings.map(([_, key, ...translations]) => [key, translations[index]]));
